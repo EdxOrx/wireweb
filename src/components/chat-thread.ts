@@ -1,0 +1,101 @@
+import { LitElement, html, css, nothing, type PropertyValues } from 'lit';
+import { customElement, property } from 'lit/decorators.js';
+import { repeat } from 'lit/directives/repeat.js';
+import { base } from './shared/theme';
+import type { ChatMessageData } from './shared/types';
+import './chat-message';
+import './chat-notice';
+
+/**
+ * Scrollable message list. Messages from `currentUserId` render as "mine".
+ * Keeps the view pinned to the newest message unless the user has scrolled
+ * up to read older ones.
+ */
+@customElement('chat-thread')
+export class ChatThread extends LitElement {
+  static styles = [
+    base,
+    css`
+      :host {
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+        min-height: 0;
+        overflow-y: auto;
+        overscroll-behavior: contain;
+        padding: 16px 14px;
+        background: var(--_bg);
+      }
+      .empty {
+        margin: auto;
+        color: var(--_ink-soft);
+        font-size: 13px;
+      }
+    `,
+  ];
+
+  @property({ attribute: false }) messages: ChatMessageData[] = [];
+  @property({ attribute: 'current-user-id' }) currentUserId = '';
+  /** Optional system note shown above the messages. */
+  @property() notice = '';
+  /** Shown when there are no messages. */
+  @property({ attribute: 'empty-text' }) emptyText = '';
+  /** Accessible name of the message log. */
+  @property() label = 'Messages';
+
+  private internals = this.attachInternals();
+  private initialIds: Set<string> | null = null;
+  private wasAtBottom = true;
+
+  willUpdate(changed: PropertyValues<this>) {
+    this.internals.role = 'log';
+    this.internals.ariaLive = 'polite';
+    this.internals.ariaLabel = this.label;
+    // Messages present on first render appear without animation.
+    if (!this.initialIds) this.initialIds = new Set(this.messages.map((m) => m.id));
+    if (changed.has('messages')) {
+      this.wasAtBottom = this.scrollHeight - this.scrollTop - this.clientHeight < 40;
+    }
+  }
+
+  render() {
+    return html`
+      ${this.notice ? html`<chat-notice>${this.notice}</chat-notice>` : nothing}
+      ${this.messages.length === 0 && this.emptyText
+        ? html`<p class="empty">${this.emptyText}</p>`
+        : nothing}
+      ${repeat(
+        this.messages,
+        (m) => m.id,
+        (m) => html`<chat-message
+          .author=${m.author}
+          .text=${m.text}
+          .timestamp=${m.ts}
+          .status=${m.status ?? ''}
+          .tag=${m.tag ?? ''}
+          ?mine=${m.authorId === this.currentUserId}
+          ?entering=${!this.initialIds!.has(m.id)}
+        ></chat-message>`,
+      )}
+    `;
+  }
+
+  updated(changed: PropertyValues<this>) {
+    if (!changed.has('messages')) return;
+    const last = this.messages.at(-1);
+    if (this.wasAtBottom || last?.authorId === this.currentUserId) this.scrollToEnd();
+  }
+
+  /** Scrolls to the newest message once child messages have rendered. */
+  scrollToEnd() {
+    requestAnimationFrame(() => {
+      this.scrollTop = this.scrollHeight;
+    });
+  }
+}
+
+declare global {
+  interface HTMLElementTagNameMap {
+    'chat-thread': ChatThread;
+  }
+}

@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Webchat</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700&family=Figtree:wght@400;500;600&family=JetBrains+Mono:wght@400&display=swap"
+    />
+    <style>
+      :root {
+        color-scheme: light dark;
+      }
+      body {
+        margin: 0;
+        padding: 24px 16px;
+        font: 15px/1.55 'Figtree', system-ui, sans-serif;
+        background: light-dark(#f4f6f5, #111614);
+        color: light-dark(#1b2420, #e4ebe7);
+      }
+      main {
+        max-width: 920px;
+        margin: 0 auto;
+      }
+    </style>
+    <script type="module" src="./src/main.ts"></script>
+  </head>
+  <body>
+    <main>
+      <h1>Any page you embed the chat widget on</h1>
+      <p>The widget floats at the bottom-left. Open it, register, and send a message.</p>
+    </main>
+
+    <chat-widget heading="Hilo Support" notice="This demo answers with a fake agent."></chat-widget>
+  </body>
+</html>

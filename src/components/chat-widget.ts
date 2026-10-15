@@ -1,0 +1,295 @@
+import { LitElement, html, css, nothing, type PropertyValues } from 'lit';
+import { customElement, property, query, state } from 'lit/decorators.js';
+import { base } from './shared/theme';
+import { chevronDownIcon, userIcon } from './shared/icons';
+import { uid } from './shared/utils';
+import type { ChatMessageData, ChatUser, PresenceStatus, RegisterValues } from './shared/types';
+import type { ChatLauncher } from './chat-launcher';
+import type { ChatThread } from './chat-thread';
+import './chat-button';
+import './chat-composer';
+import './chat-header';
+import './chat-launcher';
+import './chat-panel';
+import './chat-register-form';
+import './chat-thread';
+
+/** Color props mapped to the public CSS custom properties they set. */
+const COLOR_PROPS = [
+  ['primary', '--chat-primary'],
+  ['primaryDark', '--chat-primary-dark'],
+  ['onPrimary', '--chat-on-primary'],
+  ['onPrimaryDark', '--chat-on-primary-dark'],
+] as const;
+
+const NO_VALUES: Partial<RegisterValues> = {};
+
+/**
+ * Floating chat: launcher button plus a panel that asks for the visitor's
+ * details, then shows the conversation.
+ *
+ * The widget only manages UI state. Connect it to your backend through events
+ * and methods:
+ *   - listen to `chat-send`, deliver the message, then call
+ *     `updateMessage(id, { status: 'sent' })` (or 'failed');
+ *   - call `addMessage(message)` for messages that arrive from agents.
+ *
+ * @fires chat-send - The new `ChatMessageData` (status 'sending') the user just sent.
+ * @fires chat-register - The `ChatUser` after the registration form is submitted.
+ * @fires chat-open-change - `{ open }` when the user opens or closes the panel.
+ * @csspart panel
+ * @csspart launcher
+ */
+@customElement('chat-widget')
+export class ChatWidget extends LitElement {
+  static styles = [
+    base,
+    css`
+      :host {
+        all: initial;
+        --_inset: 20px;
+        color-scheme: light dark;
+        font-family: var(--_font-body);
+        font-size: 14px;
+        line-height: 1.5;
+        color: var(--_ink);
+        -webkit-font-smoothing: antialiased;
+      }
+      :host([theme='light']) {
+        color-scheme: light;
+      }
+      :host([theme='dark']) {
+        color-scheme: dark;
+      }
+      chat-launcher,
+      chat-panel {
+        position: fixed;
+        z-index: 2147483000;
+        left: var(--_inset);
+      }
+      chat-launcher {
+        bottom: calc(var(--_inset) + env(safe-area-inset-bottom, 0px));
+      }
+      chat-panel {
+        bottom: calc(var(--_inset) + 72px + env(safe-area-inset-bottom, 0px));
+      }
+      :host([position='right']) chat-launcher,
+      :host([position='right']) chat-panel {
+        left: auto;
+        right: var(--_inset);
+      }
+      :host([position='right']) chat-panel {
+        --chat-panel-origin: bottom right;
+      }
+      .chat {
+        display: grid;
+        grid-template-rows: minmax(0, 1fr) auto;
+      }
+      @media (max-width: 480px) {
+        :host {
+          --_inset: 12px;
+        }
+        chat-panel {
+          left: var(--_inset);
+          right: var(--_inset);
+          --chat-panel-width: auto;
+          --chat-panel-height: calc(
+            100dvh - 110px - env(safe-area-inset-bottom, 0px) - env(safe-area-inset-top, 0px)
+          );
+        }
+      }
+    `,
+  ];
+
+  /** `auto` follows the OS setting. */
+  @property({ reflect: true }) theme: 'auto' | 'light' | 'dark' = 'auto';
+  @property({ reflect: true }) position: 'left' | 'right' = 'left';
+  @property({ type: Boolean, reflect: true }) open = false;
+
+  /** Brand color for light mode. Same as setting `--chat-primary`. */
+  @property() primary = '';
+  /** Brand color for dark mode. Same as setting `--chat-primary-dark`. */
+  @property({ attribute: 'primary-dark' }) primaryDark = '';
+  /** Text color on the brand color (light mode). Derived automatically if empty. */
+  @property({ attribute: 'on-primary' }) onPrimary = '';
+  /** Text color on the brand color (dark mode). Derived automatically if empty. */
+  @property({ attribute: 'on-primary-dark' }) onPrimaryDark = '';
+
+  @property() heading = 'Support';
+  @property() subtitle = 'We usually reply in a few minutes';
+  @property() status: PresenceStatus | '' = 'online';
+  /** Logo letter in the header. Defaults to the first letter of `heading`. */
+  @property() mark = '';
+  /** System note at the top of the thread. */
+  @property() notice = '';
+  @property() placeholder = 'Write a message…';
+  /** Go straight to the chat without asking for name, email and phone. */
+  @property({ attribute: 'skip-registration', type: Boolean }) skipRegistration = false;
+
+  /** The registered visitor. Set it to restore a previous session. */
+  @property({ attribute: false }) user: ChatUser | null = null;
+  @property({ attribute: false }) messages: ChatMessageData[] = [];
+
+  @state() private editing = false;
+  @state() private unread = 0;
+
+  @query('chat-launcher') private launcher!: ChatLauncher;
+  @query('chat-thread') private thread?: ChatThread;
+
+  constructor() {
+    super();
+    this.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && this.open) {
+        this.setOpen(false);
+        this.launcher.focus();
+      }
+    });
+  }
+
+  private get view(): 'register' | 'chat' {
+    return this.editing || !this.user ? 'register' : 'chat';
+  }
+
+  willUpdate(changed: PropertyValues<this>) {
+    for (const [prop, cssVar] of COLOR_PROPS) {
+      if (!changed.has(prop)) continue;
+      const value = this[prop];
+      if (value) this.style.setProperty(cssVar, value);
+      else this.style.removeProperty(cssVar);
+    }
+    if (this.skipRegistration && !this.user) {
+      this.user = { id: uid(), name: 'You', email: '', phone: '' };
+    }
+    if (changed.has('open') && this.open) this.unread = 0;
+  }
+
+  render() {
+    const chatting = this.view === 'chat';
+    return html`
+      <chat-panel part="panel" label=${this.heading} ?hidden=${!this.open}>
+        <chat-header
+          slot="header"
+          heading=${this.heading}
+          subtitle=${this.subtitle}
+          status=${this.status}
+          mark=${this.mark}
+        >
+          ${chatting && !this.skipRegistration
+            ? html`<chat-button
+                slot="actions"
+                variant="ghost"
+                square
+                label="Change your details"
+                @click=${this.editDetails}
+                >${userIcon}</chat-button
+              >`
+            : nothing}
+          <chat-button slot="actions" variant="ghost" square label="Minimize chat" @click=${this.minimize}
+            >${chevronDownIcon}</chat-button
+          >
+        </chat-header>
+        ${chatting
+          ? html`<div class="chat">
+              <chat-thread
+                .messages=${this.messages}
+                current-user-id=${this.user!.id}
+                notice=${this.notice}
+              ></chat-thread>
+              <chat-composer placeholder=${this.placeholder} @chat-send=${this.onSend}></chat-composer>
+            </div>`
+          : html`<chat-register-form
+              .values=${this.user ?? NO_VALUES}
+              @chat-register=${this.onRegister}
+            ></chat-register-form>`}
+      </chat-panel>
+      <chat-launcher part="launcher" ?open=${this.open} .unread=${this.unread} @chat-toggle=${this.onToggle}></chat-launcher>
+    `;
+  }
+
+  /** Opens the panel and moves focus into it. */
+  show() {
+    this.setOpen(true);
+  }
+
+  /** Closes the panel. */
+  hide() {
+    this.setOpen(false);
+  }
+
+  /** Appends a message, e.g. a reply from an agent. Counts as unread while closed. */
+  addMessage(message: ChatMessageData) {
+    this.messages = [...this.messages, message];
+    if (!this.open && message.authorId !== this.user?.id) this.unread++;
+  }
+
+  /** Patches a message by id, e.g. `{ status: 'sent' }`. */
+  updateMessage(id: string, patch: Partial<ChatMessageData>) {
+    this.messages = this.messages.map((m) => (m.id === id ? { ...m, ...patch } : m));
+  }
+
+  private setOpen(open: boolean) {
+    if (open === this.open) return;
+    this.open = open;
+    this.emit('chat-open-change', { open });
+    if (open) this.focusView();
+  }
+
+  private async focusView() {
+    await this.updateComplete;
+    // The panel just became visible; wait a frame so it can take focus.
+    requestAnimationFrame(() => {
+      const target = this.renderRoot.querySelector<HTMLElement>('chat-composer, chat-register-form');
+      target?.focus();
+      this.thread?.scrollToEnd();
+    });
+  }
+
+  private onToggle(e: CustomEvent<{ open: boolean }>) {
+    e.stopPropagation();
+    this.setOpen(e.detail.open);
+  }
+
+  private minimize() {
+    this.setOpen(false);
+    this.launcher.focus();
+  }
+
+  private editDetails() {
+    this.editing = true;
+    this.focusView();
+  }
+
+  private onRegister(e: CustomEvent<RegisterValues>) {
+    e.stopPropagation();
+    const sameUser = this.user?.email === e.detail.email;
+    this.user = { id: sameUser ? this.user!.id : uid(), ...e.detail };
+    this.editing = false;
+    this.emit('chat-register', this.user);
+    this.focusView();
+  }
+
+  private onSend(e: CustomEvent<{ text: string }>) {
+    e.stopPropagation();
+    const user = this.user!;
+    const message: ChatMessageData = {
+      id: uid(),
+      authorId: user.id,
+      author: user.name,
+      text: e.detail.text,
+      ts: Date.now(),
+      status: 'sending',
+    };
+    this.messages = [...this.messages, message];
+    this.emit('chat-send', message);
+  }
+
+  private emit<T>(type: string, detail: T) {
+    this.dispatchEvent(new CustomEvent(type, { detail, bubbles: true, composed: true }));
+  }
+}
+
+declare global {
+  interface HTMLElementTagNameMap {
+    'chat-widget': ChatWidget;
+  }
+}

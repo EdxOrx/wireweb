@@ -1,0 +1,62 @@
+import { Meta } from '@storybook/addon-docs/blocks';
+
+<Meta title="Chat/Theming" />
+
+# Theming
+
+Every chat component reads its colors from a few **public CSS custom properties**.
+Custom properties inherit through shadow DOM, so setting them once on `chat-widget`
+(or on `:root`) themes every component inside it.
+
+| Custom property          | Widget prop / attribute | Default                  |
+| ------------------------ | ----------------------- | ------------------------ |
+| `--chat-primary`         | `primary`               | `#630ed4`                |
+| `--chat-primary-dark`    | `primary-dark`          | `#c4b5fd`                |
+| `--chat-on-primary`      | `on-primary`            | derived from the primary |
+| `--chat-on-primary-dark` | `on-primary-dark`       | derived from the primary |
+| `--chat-radius`          | –                       | `10px`                   |
+| `--chat-font-body`       | –                       | Figtree, system-ui       |
+| `--chat-font-display`    | –                       | Bricolage Grotesque      |
+| `--chat-font-mono`       | –                       | JetBrains Mono           |
+
+## Per enterprise: props
+
+Useful when the color comes from your backend or a tenant config:
+
+```html
+<chat-widget primary="#0b6b4d" primary-dark="#3fbf8f"></chat-widget>
+```
+
+```js
+const widget = document.querySelector('chat-widget');
+widget.primary = tenant.brandColor;
+widget.primaryDark = tenant.brandColorDark;
+```
+
+## Per enterprise: CSS
+
+Useful when each enterprise has its own stylesheet:
+
+```css
+chat-widget {
+  --chat-primary: #0b6b4d;
+  --chat-primary-dark: #3fbf8f;
+}
+```
+
+A prop wins over the stylesheet, because the widget writes it as an inline style on itself.
+
+## Text on the brand color
+
+You usually only need the two brand colors. The text and icon color on top of them
+(launcher icon, header, your own bubbles) is computed in pure CSS with relative colors:
+brands darker than OKLCH lightness 0.62 get white, lighter brands get a deep tint of
+their own hue. If a brand needs something specific, set `on-primary` / `on-primary-dark`.
+
+## Light and dark
+
+Components use CSS `light-dark()`, which follows the inherited `color-scheme`.
+
+- `<chat-widget theme="auto">` (default) follows the operating system.
+- `theme="light"` or `theme="dark"` forces one, e.g. to match your site's toggle.
+- Standalone components follow whatever `color-scheme` their page or ancestor has.

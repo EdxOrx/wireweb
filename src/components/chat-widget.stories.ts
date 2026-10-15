@@ -1,0 +1,227 @@
+import type { Meta, StoryObj } from '@storybook/web-components-vite';
+import { html } from 'lit';
+import { expect, fn, userEvent, waitFor } from 'storybook/test';
+import { demoMessages, demoUser } from './shared/fixtures';
+import type { ChatMessageData, ChatUser } from './shared/types';
+import type { ChatWidget } from './chat-widget';
+import './chat-widget';
+
+type Args = {
+  heading: string;
+  subtitle: string;
+  status: '' | 'online' | 'away' | 'offline';
+  notice: string;
+  position: 'left' | 'right';
+  theme: 'auto' | 'light' | 'dark' | undefined;
+  open: boolean;
+  skipRegistration: boolean;
+  primary: string;
+  primaryDark: string;
+  onPrimary: string;
+  onPrimaryDark: string;
+  user: ChatUser | null;
+  messages: ChatMessageData[];
+  /** Fakes a backend: marks messages sent and replies as an agent. */
+  simulateAgent: boolean;
+  onSend: (e: CustomEvent<ChatMessageData>) => void;
+  onRegister: (e: CustomEvent<ChatUser>) => void;
+  onOpenChange: (e: CustomEvent<{ open: boolean }>) => void;
+};
+
+const fakeBackend = (e: CustomEvent<ChatMessageData>) => {
+  const widget = e.target as ChatWidget;
+  const message = e.detail;
+  setTimeout(() => widget.updateMessage(message.id, { status: 'sent' }), 400);
+  setTimeout(
+    () =>
+      widget.addMessage({
+        id: `reply-${message.id}`,
+        authorId: 'agent-1',
+        author: 'Ana Torres',
+        text: `Got it: "${message.text}". Give me a moment to check.`,
+        ts: Date.now(),
+      }),
+    1400,
+  );
+};
+
+const meta = {
+  title: 'Chat/Widget',
+  component: 'chat-widget',
+  tags: ['autodocs'],
+  parameters: {
+    bare: true,
+    // The widget is position: fixed, so give each docs example its own frame.
+    docs: { story: { inline: false, iframeHeight: 720 } },
+  },
+  argTypes: {
+    status: { control: 'inline-radio', options: ['', 'online', 'away', 'offline'] },
+    position: { control: 'inline-radio', options: ['left', 'right'] },
+    theme: {
+      control: 'inline-radio',
+      options: ['auto', 'light', 'dark'],
+      description: 'Leave unset to follow the Storybook toolbar.',
+    },
+    primary: { control: 'color' },
+    primaryDark: { control: 'color' },
+    onPrimary: { control: 'color' },
+    onPrimaryDark: { control: 'color' },
+  },
+  args: {
+    heading: 'Hilo Support',
+    subtitle: 'We usually reply in a few minutes',
+    status: 'online',
+    notice: '',
+    position: 'left',
+    theme: undefined,
+    open: true,
+    skipRegistration: false,
+    primary: '',
+    primaryDark: '',
+    onPrimary: '',
+    onPrimaryDark: '',
+    user: null,
+    messages: [],
+    simulateAgent: true,
+    onSend: fn(),
+    onRegister: fn(),
+    onOpenChange: fn(),
+  },
+  render: (args, { globals }) => html`
+    <chat-widget
+      heading=${args.heading}
+      subtitle=${args.subtitle}
+      status=${args.status}
+      notice=${args.notice}
+      position=${args.position}
+      theme=${args.theme ?? globals.theme}
+      ?open=${args.open}
+      ?skip-registration=${args.skipRegistration}
+      primary=${args.primary}
+      primary-dark=${args.primaryDark}
+      on-primary=${args.onPrimary}
+      on-primary-dark=${args.onPrimaryDark}
+      .user=${args.user}
+      .messages=${args.messages}
+      @chat-send=${(e: CustomEvent<ChatMessageData>) => {
+        args.onSend(e);
+        if (args.simulateAgent) fakeBackend(e);
+      }}
+      @chat-register=${args.onRegister}
+      @chat-open-change=${args.onOpenChange}
+    ></chat-widget>
+  `,
+} satisfies Meta<Args>;
+
+export default meta;
+type Story = StoryObj<Args>;
+
+/** First visit: the visitor registers, then chats. */
+export const Registration: Story = {};
+
+/** A returning visitor with history. Type a message to see the simulated agent reply. */
+export const Conversation: Story = {
+  args: { user: demoUser, messages: demoMessages, notice: 'Chat started today' },
+};
+
+export const Closed: Story = {
+  args: { open: false, user: demoUser, messages: demoMessages },
+};
+
+export const RightSide: Story = {
+  args: { position: 'right', user: demoUser, messages: demoMessages },
+};
+
+export const NoRegistration: Story = {
+  args: { skipRegistration: true, subtitle: 'Ask us anything' },
+};
+
+/**
+ * Enterprise branding through props. Text on the brand color is derived
+ * automatically: white on dark brands, a deep tint on light ones.
+ */
+export const BrandGreen: Story = {
+  args: {
+    ...Conversation.args,
+    heading: 'Verde Bank',
+    primary: '#0b6b4d',
+    primaryDark: '#3fbf8f',
+  },
+};
+
+export const BrandOrange: Story = {
+  args: {
+    ...Conversation.args,
+    heading: 'Naranja Travel',
+    primary: '#c2410c',
+    primaryDark: '#fdba74',
+  },
+};
+
+/** A light brand color in light mode gets dark text automatically. */
+export const BrandLightColor: Story = {
+  args: {
+    ...Conversation.args,
+    heading: 'Sol Energy',
+    primary: '#facc15',
+    primaryDark: '#facc15',
+  },
+};
+
+/** The same branding with plain CSS custom properties instead of props. */
+export const BrandWithCss: Story = {
+  args: { ...Conversation.args, heading: 'Azul Telecom' },
+  render: (args, { globals }) => html`
+    <style>
+      .azul {
+        --chat-primary: #1d4ed8;
+        --chat-primary-dark: #93c5fd;
+        --chat-radius: 4px;
+      }
+    </style>
+    <chat-widget
+      class="azul"
+      open
+      theme=${args.theme ?? globals.theme}
+      heading=${args.heading}
+      notice="Styled from a stylesheet, no props"
+      .user=${args.user}
+      .messages=${args.messages}
+      @chat-send=${fakeBackend}
+    ></chat-widget>
+  `,
+};
+
+/** Opens the widget, registers and sends a message, then waits for the agent reply. */
+export const EndToEnd: Story = {
+  args: { open: false },
+  play: async ({ canvasElement, args }) => {
+    const widget = canvasElement.querySelector('chat-widget')!;
+    const root = widget.shadowRoot!;
+    const launcherButton = root.querySelector('chat-launcher')!.shadowRoot!.querySelector('button')!;
+
+    await userEvent.click(launcherButton);
+    await expect(widget.open).toBe(true);
+    await expect(args.onOpenChange).toHaveBeenCalledOnce();
+
+    const form = root.querySelector('chat-register-form')!;
+    const input = (name: string) =>
+      form.shadowRoot!.querySelector(`chat-text-field[name="${name}"]`)!.shadowRoot!.querySelector('input')!;
+    await userEvent.type(input('name'), 'Carlos Mendoza');
+    await userEvent.type(input('email'), 'carlos@example.com');
+    await userEvent.type(input('phone'), '+52 55 1234 5678{Enter}');
+    await expect(args.onRegister).toHaveBeenCalledOnce();
+
+    const composer = await waitFor(() => {
+      const el = root.querySelector('chat-composer');
+      expect(el).not.toBeNull();
+      return el!;
+    });
+    await userEvent.type(composer.shadowRoot!.querySelector('textarea')!, 'Where is my order?{Enter}');
+    await expect(args.onSend).toHaveBeenCalledOnce();
+
+    await waitFor(() => expect(widget.messages).toHaveLength(2), { timeout: 3000 });
+    await expect(widget.messages[0].status).toBe('sent');
+    await expect(widget.messages[1].author).toBe('Ana Torres');
+  },
+};

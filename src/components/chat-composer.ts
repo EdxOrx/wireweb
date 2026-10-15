@@ -1,0 +1,136 @@
+import { LitElement, html, css } from 'lit';
+import { customElement, property, query, state } from 'lit/decorators.js';
+import { live } from 'lit/directives/live.js';
+import { base } from './shared/theme';
+import { sendIcon } from './shared/icons';
+import './chat-button';
+
+const MAX_HEIGHT = 110;
+const supportsFieldSizing = globalThis.CSS?.supports?.('field-sizing', 'content') ?? false;
+
+/**
+ * Message input with send button. Enter sends, Shift+Enter adds a new line.
+ *
+ * @fires chat-send - `{ text }` when the user sends a non-empty message.
+ * @csspart textarea
+ */
+@customElement('chat-composer')
+export class ChatComposer extends LitElement {
+  static shadowRootOptions = { ...LitElement.shadowRootOptions, delegatesFocus: true };
+
+  static styles = [
+    base,
+    css`
+      :host {
+        display: flex;
+        gap: 8px;
+        align-items: flex-end;
+        padding: 10px 12px;
+        border-top: 1px solid var(--_line);
+        background: var(--_surface);
+      }
+      textarea {
+        flex: 1;
+        min-width: 0;
+        min-height: 40px;
+        max-height: ${MAX_HEIGHT}px;
+        resize: none;
+        field-sizing: content;
+        padding: 9px 12px;
+        border: 1px solid var(--_line);
+        border-radius: calc(var(--_radius) + 2px);
+        background: var(--_bg);
+        line-height: 1.4;
+        transition:
+          border-color 0.15s,
+          box-shadow 0.15s;
+      }
+      textarea::placeholder {
+        color: var(--_ink-soft);
+        opacity: 0.8;
+      }
+      textarea:focus {
+        border-color: var(--_accent);
+        outline: none;
+        box-shadow: 0 0 0 3px var(--_accent-ring);
+      }
+      textarea:disabled {
+        opacity: 0.55;
+      }
+      @media (max-width: 480px) {
+        textarea {
+          font-size: 16px;
+        }
+      }
+    `,
+  ];
+
+  @property() placeholder = 'Write a message…';
+  /** Accessible label of the text area. */
+  @property() label = 'Message';
+  @property({ attribute: 'send-label' }) sendLabel = 'Send';
+  @property({ type: Boolean, reflect: true }) disabled = false;
+
+  @state() private value = '';
+  @query('textarea') private textarea!: HTMLTextAreaElement;
+
+  render() {
+    return html`
+      <label class="sr" for="message">${this.label}</label>
+      <textarea
+        part="textarea"
+        id="message"
+        rows="1"
+        .value=${live(this.value)}
+        placeholder=${this.placeholder}
+        ?disabled=${this.disabled}
+        @input=${this.onInput}
+        @keydown=${this.onKeydown}
+      ></textarea>
+      <chat-button
+        square
+        label=${this.sendLabel}
+        ?disabled=${this.disabled || !this.value.trim()}
+        @click=${this.send}
+        >${sendIcon}</chat-button
+      >
+    `;
+  }
+
+  /** Sends the current text, if any. */
+  send() {
+    const text = this.value.trim();
+    if (!text || this.disabled) return;
+    this.dispatchEvent(new CustomEvent('chat-send', { detail: { text }, bubbles: true, composed: true }));
+    this.value = '';
+    this.updateComplete.then(() => {
+      this.autosize();
+      this.textarea.focus();
+    });
+  }
+
+  private onInput() {
+    this.value = this.textarea.value;
+    this.autosize();
+  }
+
+  private onKeydown(e: KeyboardEvent) {
+    if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) {
+      e.preventDefault();
+      this.send();
+    }
+  }
+
+  // Fallback for browsers without `field-sizing: content`.
+  private autosize() {
+    if (supportsFieldSizing) return;
+    this.textarea.style.height = 'auto';
+    this.textarea.style.height = `${Math.min(this.textarea.scrollHeight + 2, MAX_HEIGHT)}px`;
+  }
+}
+
+declare global {
+  interface HTMLElementTagNameMap {
+    'chat-composer': ChatComposer;
+  }
+}
