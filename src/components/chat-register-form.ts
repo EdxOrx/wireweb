@@ -8,6 +8,9 @@ import './chat-button';
 
 type Field = keyof RegisterValues;
 
+/** Per-field text overrides; fields you leave out keep their defaults. */
+export type FieldText = Partial<Record<Field, string>>;
+
 const FIELDS: {
   key: Field;
   label: string;
@@ -16,9 +19,9 @@ const FIELDS: {
   inputmode: string;
   placeholder: string;
 }[] = [
-  { key: 'name', label: 'Name', type: 'text', autocomplete: 'name', inputmode: 'text', placeholder: 'Carlos Mendoza' },
-  { key: 'email', label: 'Email', type: 'email', autocomplete: 'email', inputmode: 'email', placeholder: 'carlos@example.com' },
-  { key: 'phone', label: 'Phone number', type: 'tel', autocomplete: 'tel', inputmode: 'tel', placeholder: '+52 55 1234 5678' },
+  { key: 'name', label: 'Name', type: 'text', autocomplete: 'name', inputmode: 'text', placeholder: 'John Doe' },
+  { key: 'email', label: 'Email', type: 'email', autocomplete: 'email', inputmode: 'email', placeholder: 'john@example.com' },
+  { key: 'phone', label: 'Phone number', type: 'tel', autocomplete: 'tel', inputmode: 'tel', placeholder: '+1 (555) 123-4567' },
 ];
 
 const VALIDATORS: Record<Field, (v: string) => string> = {
@@ -89,6 +92,10 @@ export class ChatRegisterForm extends LitElement {
   @property() hint = '';
   /** Pre-filled values, e.g. when the user edits their details. */
   @property({ attribute: false }) values: Partial<RegisterValues> = EMPTY;
+  /** Placeholder overrides, e.g. `{ name: 'Jane Smith' }`. As an attribute, pass JSON. */
+  @property({ type: Object }) placeholders: FieldText = {};
+  /** Label overrides, e.g. `{ phone: 'Mobile' }`. As an attribute, pass JSON. */
+  @property({ type: Object }) labels: FieldText = {};
 
   @state() private data: RegisterValues = { ...EMPTY };
   @state() private errors: Partial<Record<Field, string>> = {};
@@ -110,11 +117,11 @@ export class ChatRegisterForm extends LitElement {
         ${FIELDS.map(
           (f) => html`<chat-text-field
             name=${f.key}
-            label=${f.label}
+            label=${this.labels[f.key] ?? f.label}
             type=${f.type}
             autocomplete=${f.autocomplete}
             inputmode=${f.inputmode}
-            placeholder=${f.placeholder}
+            placeholder=${this.placeholders[f.key] ?? f.placeholder}
             required
             .value=${this.data[f.key]}
             .error=${this.errors[f.key] ?? ''}

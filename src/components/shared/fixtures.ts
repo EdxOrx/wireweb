@@ -3,9 +3,9 @@ import type { ChatMessageData, ChatUser } from './types';
 /** Sample data for stories and the demo page. */
 export const demoUser: ChatUser = {
   id: 'user-1',
-  name: 'Carlos Mendoza',
-  email: 'carlos@example.com',
-  phone: '+52 55 1234 5678',
+  name: 'John Doe',
+  email: 'john@example.com',
+  phone: '+1 (555) 123-4567',
 };
 
 const minutesAgo = (m: number) => Date.now() - m * 60_000;
@@ -15,7 +15,7 @@ export const demoMessages: ChatMessageData[] = [
     id: 'm1',
     authorId: 'agent-1',
     author: 'Ana Torres',
-    text: 'Hi Carlos! Thanks for reaching out. How can we help today?',
+    text: 'Hi John! Thanks for reaching out. How can we help today?',
     ts: minutesAgo(6),
   },
   {

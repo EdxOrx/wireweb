@@ -4,6 +4,7 @@ import { expect, fn, userEvent, waitFor } from 'storybook/test';
 import { demoUser } from './shared/fixtures';
 import type { RegisterValues } from './shared/types';
 import type { ChatTextField } from './chat-text-field';
+import type { FieldText } from './chat-register-form';
 import './chat-register-form';
 
 type Args = {
@@ -12,6 +13,8 @@ type Args = {
   submitLabel: string;
   hint: string;
   values: Partial<RegisterValues>;
+  placeholders: FieldText;
+  labels: FieldText;
   onRegister: (e: CustomEvent<RegisterValues>) => void;
 };
 
@@ -25,6 +28,8 @@ const meta = {
     submitLabel: 'Start chatting',
     hint: 'We only use your details to answer this conversation.',
     values: {},
+    placeholders: {},
+    labels: {},
     onRegister: fn(),
   },
   render: (args) => html`
@@ -35,6 +40,8 @@ const meta = {
         submit-label=${args.submitLabel}
         hint=${args.hint}
         .values=${args.values}
+        .placeholders=${args.placeholders}
+        .labels=${args.labels}
         @chat-register=${args.onRegister}
       ></chat-register-form>
     </div>
@@ -71,15 +78,15 @@ export const ValidationErrors: Story = {
 export const SuccessfulSubmit: Story = {
   play: async ({ canvasElement, args }) => {
     const { input } = fields(canvasElement);
-    await userEvent.type(input('name'), 'Carlos Mendoza');
-    await userEvent.type(input('email'), 'Carlos@Example.com');
-    await userEvent.type(input('phone'), '+52 55 1234 5678{Enter}');
+    await userEvent.type(input('name'), 'John Doe');
+    await userEvent.type(input('email'), 'John@Example.com');
+    await userEvent.type(input('phone'), '+1 (555) 123-4567{Enter}');
     await expect(args.onRegister).toHaveBeenCalledOnce();
     const event = (args.onRegister as ReturnType<typeof fn>).mock.calls[0][0] as CustomEvent;
     await expect(event.detail).toEqual({
-      name: 'Carlos Mendoza',
-      email: 'carlos@example.com',
-      phone: '+52 55 1234 5678',
+      name: 'John Doe',
+      email: 'john@example.com',
+      phone: '+1 (555) 123-4567',
     });
   },
 };
@@ -87,4 +94,23 @@ export const SuccessfulSubmit: Story = {
 /** Pre-filled, as when a visitor edits their details. */
 export const Prefilled: Story = {
   args: { values: demoUser, heading: 'Update your details', submitLabel: 'Save and continue' },
+};
+
+/** Override any placeholder or label; the ones you leave out keep their defaults. */
+export const CustomText: Story = {
+  args: {
+    heading: '¡Hola! Cuéntanos quién eres',
+    lede: 'Usaremos estos datos para responderte.',
+    submitLabel: 'Empezar a chatear',
+    hint: '',
+    placeholders: { name: 'Juan Pérez', email: 'juan@ejemplo.com' },
+    labels: { name: 'Nombre', email: 'Correo', phone: 'Teléfono' },
+  },
+  play: async ({ canvasElement }) => {
+    const { field, input } = fields(canvasElement);
+    await expect(input('name').placeholder).toBe('Juan Pérez');
+    await expect(field('phone').label).toBe('Teléfono');
+    // Not overridden, so the default stays.
+    await expect(input('phone').placeholder).toBe('+1 (555) 123-4567');
+  },
 };

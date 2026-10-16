@@ -25,7 +25,7 @@ const meta = {
     label: 'Name',
     type: 'text',
     value: '',
-    placeholder: 'Carlos Mendoza',
+    placeholder: 'John Doe',
     hint: '',
     error: '',
     disabled: false,
@@ -52,13 +52,13 @@ type Story = StoryObj<Args>;
 
 export const Default: Story = {};
 
-export const Filled: Story = { args: { value: 'Carlos Mendoza' } };
+export const Filled: Story = { args: { value: 'John Doe' } };
 
 export const WithHint: Story = {
   args: {
     label: 'Phone number',
     type: 'tel',
-    placeholder: '+52 55 1234 5678',
+    placeholder: '+1 (555) 123-4567',
     hint: 'Include your country code.',
   },
 };
@@ -67,9 +67,9 @@ export const WithError: Story = {
   args: {
     label: 'Email',
     type: 'email',
-    value: 'carlos@',
+    value: 'john@',
     error: 'Enter a valid email, like name@example.com.',
   },
 };
 
-export const Disabled: Story = { args: { value: 'Carlos Mendoza', disabled: true } };
+export const Disabled: Story = { args: { value: 'John Doe', disabled: true } };

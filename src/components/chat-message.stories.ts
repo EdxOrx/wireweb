@@ -22,7 +22,7 @@ const meta = {
   },
   args: {
     author: 'Ana Torres',
-    text: 'Hi Carlos! Thanks for reaching out. How can we help today?',
+    text: 'Hi John! Thanks for reaching out. How can we help today?',
     timestamp: new Date('2026-10-12T10:24:00').getTime(),
     mine: false,
     status: '',
@@ -48,7 +48,7 @@ type Story = StoryObj<Args>;
 export const Incoming: Story = {};
 
 export const Mine: Story = {
-  args: { mine: true, author: 'Carlos Mendoza', text: 'I was charged twice for my last order.', status: 'sent' },
+  args: { mine: true, author: 'John Doe', text: 'I was charged twice for my last order.', status: 'sent' },
 };
 
 export const Sending: Story = { args: { ...Mine.args, status: 'sending' } };

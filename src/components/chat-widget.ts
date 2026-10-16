@@ -5,6 +5,7 @@ import { chevronDownIcon, userIcon } from './shared/icons';
 import { uid } from './shared/utils';
 import type { ChatMessageData, ChatUser, PresenceStatus, RegisterValues } from './shared/types';
 import type { ChatLauncher } from './chat-launcher';
+import type { FieldText } from './chat-register-form';
 import type { ChatThread } from './chat-thread';
 import './chat-button';
 import './chat-composer';
@@ -125,6 +126,10 @@ export class ChatWidget extends LitElement {
   @property() placeholder = 'Write a message…';
   /** Go straight to the chat without asking for name, email and phone. */
   @property({ attribute: 'skip-registration', type: Boolean }) skipRegistration = false;
+  /** Registration placeholder overrides, e.g. `{ name: 'Jane Smith' }`. As an attribute, pass JSON. */
+  @property({ type: Object }) placeholders: FieldText = {};
+  /** Registration label overrides, e.g. `{ phone: 'Mobile' }`. As an attribute, pass JSON. */
+  @property({ type: Object }) labels: FieldText = {};
 
   /** The registered visitor. Set it to restore a previous session. */
   @property({ attribute: false }) user: ChatUser | null = null;
@@ -199,6 +204,8 @@ export class ChatWidget extends LitElement {
             </div>`
           : html`<chat-register-form
               .values=${this.user ?? NO_VALUES}
+              .placeholders=${this.placeholders}
+              .labels=${this.labels}
               @chat-register=${this.onRegister}
             ></chat-register-form>`}
       </chat-panel>

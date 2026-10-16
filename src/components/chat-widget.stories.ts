@@ -207,9 +207,9 @@ export const EndToEnd: Story = {
     const form = root.querySelector('chat-register-form')!;
     const input = (name: string) =>
       form.shadowRoot!.querySelector(`chat-text-field[name="${name}"]`)!.shadowRoot!.querySelector('input')!;
-    await userEvent.type(input('name'), 'Carlos Mendoza');
-    await userEvent.type(input('email'), 'carlos@example.com');
-    await userEvent.type(input('phone'), '+52 55 1234 5678{Enter}');
+    await userEvent.type(input('name'), 'John Doe');
+    await userEvent.type(input('email'), 'john@example.com');
+    await userEvent.type(input('phone'), '+1 (555) 123-4567{Enter}');
     await expect(args.onRegister).toHaveBeenCalledOnce();
 
     const composer = await waitFor(() => {
@@ -223,5 +223,27 @@ export const EndToEnd: Story = {
     await waitFor(() => expect(widget.messages).toHaveLength(2), { timeout: 3000 });
     await expect(widget.messages[0].status).toBe('sent');
     await expect(widget.messages[1].author).toBe('Ana Torres');
+  },
+};
+
+/** Placeholders and labels can be passed as JSON attributes in plain HTML. */
+export const CustomFieldText: Story = {
+  render: (args, { globals }) => html`
+    <chat-widget
+      open
+      theme=${args.theme ?? globals.theme}
+      heading="Acme Support"
+      placeholders='{"name": "Jane Smith", "email": "jane@acme.com", "phone": "+1 (555) 987-6543"}'
+      labels='{"phone": "Mobile number"}'
+      @chat-register=${args.onRegister}
+    ></chat-widget>
+  `,
+  play: async ({ canvasElement }) => {
+    const form = canvasElement.querySelector('chat-widget')!.shadowRoot!.querySelector('chat-register-form')!;
+    const field = (name: string) => form.shadowRoot!.querySelector(`chat-text-field[name="${name}"]`)!;
+    await waitFor(() =>
+      expect(field('name').shadowRoot!.querySelector('input')!.placeholder).toBe('Jane Smith'),
+    );
+    await expect(field('phone').shadowRoot!.querySelector('label')!.textContent).toBe('Mobile number');
   },
 };

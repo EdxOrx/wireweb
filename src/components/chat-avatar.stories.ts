@@ -21,7 +21,7 @@ type Story = StoryObj<Args>;
 
 export const Default: Story = {};
 
-export const Accent: Story = { args: { accent: true, name: 'Carlos Mendoza' } };
+export const Accent: Story = { args: { accent: true, name: 'John Doe' } };
 
 export const Large: Story = { args: { size: 'lg' } };
 
