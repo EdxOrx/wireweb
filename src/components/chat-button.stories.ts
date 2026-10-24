@@ -1,14 +1,14 @@
 import type { Meta, StoryObj } from '@storybook/web-components-vite';
 import { html } from 'lit';
 import { fn } from 'storybook/test';
-import { chevronDownIcon, sendIcon, userIcon } from './shared/icons';
-import './chat-button';
-import './chat-header';
+import { chevronDownIcon, sendIcon, signOutIcon, userIcon } from './shared/icons.js';
+import './chat-button.js';
+import './chat-header.js';
 
 type Args = {
   label: string;
   text: string;
-  variant: 'primary' | 'ghost';
+  variant: 'primary' | 'ghost' | 'outline';
   square: boolean;
   disabled: boolean;
   onClick: (e: Event) => void;
@@ -19,7 +19,7 @@ const meta = {
   component: 'chat-button',
   tags: ['autodocs'],
   argTypes: {
-    variant: { control: 'inline-radio', options: ['primary', 'ghost'] },
+    variant: { control: 'inline-radio', options: ['primary', 'ghost', 'outline'] },
   },
   args: {
     text: 'Start chatting',
@@ -68,4 +68,9 @@ export const GhostInHeader: Story = {
       >
     </chat-header>
   `,
+};
+
+/** Compact bordered button for secondary actions, e.g. "Sign out" in the admin inbox. */
+export const Outline: Story = {
+  render: ({ onClick }) => html`<chat-button variant="outline" @click=${onClick}>${signOutIcon} Sign out</chat-button>`,
 };

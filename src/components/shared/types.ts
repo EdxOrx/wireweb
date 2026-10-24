@@ -1,4 +1,4 @@
-export type MessageStatus = 'sending' | 'sent' | 'failed';
+export type MessageStatus = 'sending' | 'sent' | 'seen' | 'failed';
 
 export type PresenceStatus = 'online' | 'away' | 'offline';
 

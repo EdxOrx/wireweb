@@ -55,6 +55,7 @@ export const tokens = css`
     --_danger: light-dark(#b3261e, #ff8a80);
     --_on-danger: light-dark(#ffffff, #3b0906);
     --_success: light-dark(#1a7f4b, #4ade80);
+    --_unread: light-dark(#c2410c, #fb923c);
     --_warn: light-dark(#a86a00, #f0b44c);
     --_shadow-color: light-dark(rgb(26 16 52 / 0.22), rgb(0 0 0 / 0.55));
     --_shadow-color-near: light-dark(rgb(26 16 52 / 0.12), rgb(0 0 0 / 0.4));

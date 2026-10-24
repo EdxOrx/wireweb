@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/web-components-vite';
 import { html } from 'lit';
-import './chat-notice';
+import './chat-notice.js';
 
 type Args = { text: string };
 

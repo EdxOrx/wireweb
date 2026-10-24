@@ -33,3 +33,6 @@ bun-debug.log*
 .idea/
 .DS_Store
 Thumbs.db
+
+# Library build output
+lib/

@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/web-components-vite';
 import { html } from 'lit';
-import type { MessageStatus } from './shared/types';
-import './chat-message';
+import type { MessageStatus } from './shared/types.js';
+import './chat-message.js';
 
 type Args = {
   author: string;

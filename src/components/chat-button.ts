@@ -1,10 +1,10 @@
 import { LitElement, html, css, nothing } from 'lit';
 import { customElement, property } from 'lit/decorators.js';
-import { base } from './shared/theme';
+import { base } from './shared/theme.js';
 
 /**
- * Button with `primary` (filled brand color) and `ghost` (transparent,
- * inherits text color) variants. `square` makes an icon-only button; give it a
+ * Button with `primary` (filled brand color), `ghost` (transparent, inherits
+ * text color) and `outline` (bordered, compact) variants. `square` makes an icon-only button; give it a
  * `label` so screen readers can name it.
  *
  * Form-associated: `type="submit"` submits the surrounding <form>, even when
@@ -61,6 +61,23 @@ export class ChatButton extends LitElement {
         filter: none;
         background: color-mix(in srgb, currentColor 14%, transparent);
       }
+      :host([variant='outline']) button {
+        padding: 7px 10px;
+        gap: 6px;
+        background: transparent;
+        color: var(--_ink-soft);
+        border: 1px solid var(--_line);
+        font-size: 12.5px;
+      }
+      :host([variant='outline']) button:hover:not(:disabled) {
+        filter: none;
+        color: var(--_ink);
+        background: var(--_surface-2);
+      }
+      :host([variant='outline']) ::slotted(svg) {
+        width: 14px;
+        height: 14px;
+      }
       :host([square]) button {
         padding: 0;
         width: var(--chat-button-size, 40px);
@@ -75,7 +92,7 @@ export class ChatButton extends LitElement {
     `,
   ];
 
-  @property({ reflect: true }) variant: 'primary' | 'ghost' = 'primary';
+  @property({ reflect: true }) variant: 'primary' | 'ghost' | 'outline' = 'primary';
   @property({ type: Boolean, reflect: true }) square = false;
   @property({ type: Boolean, reflect: true }) disabled = false;
   @property() type: 'button' | 'submit' = 'button';

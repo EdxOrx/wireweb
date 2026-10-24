@@ -1,6 +1,6 @@
 import { LitElement, html, css } from 'lit';
 import { customElement } from 'lit/decorators.js';
-import { base } from './shared/theme';
+import { base } from './shared/theme.js';
 
 /** Centered system note inside the thread, e.g. "Chat started". */
 @customElement('chat-notice')

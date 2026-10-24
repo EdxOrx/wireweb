@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/web-components-vite';
 import { html } from 'lit';
 import { fn } from 'storybook/test';
-import './chat-text-field';
+import './chat-text-field.js';
 
 type Args = {
   label: string;
@@ -73,3 +73,22 @@ export const WithError: Story = {
 };
 
 export const Disabled: Story = { args: { value: 'John Doe', disabled: true } };
+
+/** `revealable` adds a Show/Hide toggle to password fields. */
+export const Password: Story = {
+  args: { label: 'Admin key', placeholder: '••••••••', value: 'super-secret' },
+  render: (args) => html`
+    <div style="max-width: 334px">
+      <chat-text-field label=${args.label} type="password" revealable .value=${args.value} placeholder=${args.placeholder}></chat-text-field>
+    </div>
+  `,
+};
+
+/** `hide-label` keeps the label for screen readers only, e.g. for search boxes. */
+export const Search: Story = {
+  render: () => html`
+    <div style="max-width: 334px">
+      <chat-text-field type="search" label="Search chats" hide-label placeholder="Search by name or message"></chat-text-field>
+    </div>
+  `,
+};

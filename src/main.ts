@@ -1,5 +1,5 @@
-import './components';
-import type { ChatMessageData } from './components';
+import './components/index.js';
+import type { ChatMessageData } from './components/index.js';
 
 // Demo wiring: replace with your real transport (WebSocket, REST, etc.).
 const widget = document.querySelector('chat-widget')!;

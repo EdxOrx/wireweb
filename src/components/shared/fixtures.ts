@@ -1,4 +1,4 @@
-import type { ChatMessageData, ChatUser } from './types';
+import type { ChatMessageData, ChatUser } from './types.js';
 
 /** Sample data for stories and the demo page. */
 export const demoUser: ChatUser = {

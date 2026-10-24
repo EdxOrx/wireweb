@@ -1,6 +1,6 @@
 import { LitElement, html, css } from 'lit';
 import { customElement, property } from 'lit/decorators.js';
-import { base } from './shared/theme';
+import { base } from './shared/theme.js';
 
 /** Unread counter pill. Hides itself when `count` is 0. */
 @customElement('chat-badge')

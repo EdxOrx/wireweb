@@ -1,9 +1,9 @@
 import type { Meta, StoryObj } from '@storybook/web-components-vite';
 import { html } from 'lit';
-import { demoMessages, demoUser } from './shared/fixtures';
-import type { ChatMessageData } from './shared/types';
-import type { ChatThread } from './chat-thread';
-import './chat-thread';
+import { demoMessages, demoUser } from './shared/fixtures.js';
+import type { ChatMessageData } from './shared/types.js';
+import type { ChatThread } from './chat-thread.js';
+import './chat-thread.js';
 
 type Args = { messages: ChatMessageData[]; currentUserId: string; notice: string; emptyText: string };
 
@@ -64,4 +64,21 @@ export const LiveMessages: Story = {
       ${renderThread(args)}
     `;
   },
+};
+
+/** `day-dividers` adds "Today", "Yesterday"… between days. */
+export const DayDividers: Story = {
+  render: (args) => html`
+    <div style="max-width: 370px; height: 420px; display: grid">
+      <chat-thread
+        day-dividers
+        current-user-id=${args.currentUserId}
+        .messages=${[
+          { id: 'd1', authorId: 'agent-1', author: 'Ana Torres', text: 'Your refund was approved.', ts: Date.now() - 26 * 3_600_000 },
+          { id: 'd2', authorId: args.currentUserId, author: 'John Doe', text: 'Thanks!', ts: Date.now() - 25.9 * 3_600_000, status: 'seen' as const },
+          ...args.messages,
+        ]}
+      ></chat-thread>
+    </div>
+  `,
 };

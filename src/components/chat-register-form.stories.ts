@@ -1,11 +1,11 @@
 import type { Meta, StoryObj } from '@storybook/web-components-vite';
 import { html } from 'lit';
 import { expect, fn, userEvent, waitFor } from 'storybook/test';
-import { demoUser } from './shared/fixtures';
-import type { RegisterValues } from './shared/types';
-import type { ChatTextField } from './chat-text-field';
-import type { FieldText } from './chat-register-form';
-import './chat-register-form';
+import { demoUser } from './shared/fixtures.js';
+import type { RegisterValues } from './shared/types.js';
+import type { ChatTextField } from './chat-text-field.js';
+import type { FieldText } from './chat-register-form.js';
+import './chat-register-form.js';
 
 type Args = {
   heading: string;

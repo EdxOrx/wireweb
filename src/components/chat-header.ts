@@ -1,7 +1,7 @@
 import { LitElement, html, css, nothing } from 'lit';
 import { customElement, property } from 'lit/decorators.js';
-import { base } from './shared/theme';
-import type { PresenceStatus } from './shared/types';
+import { base } from './shared/theme.js';
+import type { PresenceStatus } from './shared/types.js';
 
 const STATUS_TEXT: Record<PresenceStatus, string> = {
   online: 'Online',

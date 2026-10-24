@@ -1,27 +1,21 @@
 import { LitElement, html, css, nothing, type PropertyValues } from 'lit';
 import { customElement, property, query, state } from 'lit/decorators.js';
-import { base } from './shared/theme';
-import { chevronDownIcon, userIcon } from './shared/icons';
-import { uid } from './shared/utils';
-import type { ChatMessageData, ChatUser, PresenceStatus, RegisterValues } from './shared/types';
-import type { ChatLauncher } from './chat-launcher';
-import type { FieldText } from './chat-register-form';
-import type { ChatThread } from './chat-thread';
-import './chat-button';
-import './chat-composer';
-import './chat-header';
-import './chat-launcher';
-import './chat-panel';
-import './chat-register-form';
-import './chat-thread';
-
-/** Color props mapped to the public CSS custom properties they set. */
-const COLOR_PROPS = [
-  ['primary', '--chat-primary'],
-  ['primaryDark', '--chat-primary-dark'],
-  ['onPrimary', '--chat-on-primary'],
-  ['onPrimaryDark', '--chat-on-primary-dark'],
-] as const;
+import { base } from './shared/theme.js';
+import { chevronDownIcon, userIcon } from './shared/icons.js';
+import { uid } from './shared/utils.js';
+import { syncBrandColors } from './shared/brand.js';
+import type { ChatMessageData, ChatUser, PresenceStatus, RegisterValues } from './shared/types.js';
+import type { ChatLauncher } from './chat-launcher.js';
+import type { FieldText } from './chat-register-form.js';
+import type { ChatThread } from './chat-thread.js';
+import './chat-button.js';
+import './chat-composer.js';
+import './chat-header.js';
+import './chat-launcher.js';
+import './chat-panel.js';
+import './chat-register-form.js';
+import './chat-thread.js';
+import './chat-typing-indicator.js';
 
 const NO_VALUES: Partial<RegisterValues> = {};
 
@@ -36,7 +30,8 @@ const NO_VALUES: Partial<RegisterValues> = {};
  *   - call `addMessage(message)` for messages that arrive from agents.
  *
  * @fires chat-send - The new `ChatMessageData` (status 'sending') the user just sent.
- * @fires chat-register - The `ChatUser` after the registration form is submitted.
+ * @fires chat-register - The `ChatUser` after registration (after `registerHandler` resolves, if set).
+ * @fires chat-typing - `{ typing }` while the visitor types (from the composer).
  * @fires chat-open-change - `{ open }` when the user opens or closes the panel.
  * @csspart panel
  * @csspart launcher
@@ -84,7 +79,13 @@ export class ChatWidget extends LitElement {
       }
       .chat {
         display: grid;
-        grid-template-rows: minmax(0, 1fr) auto;
+        grid-template-rows: minmax(0, 1fr) auto auto;
+      }
+      .typing {
+        background: var(--_bg);
+      }
+      chat-typing-indicator {
+        padding: 0 14px 10px;
       }
       @media (max-width: 480px) {
         :host {
@@ -131,11 +132,22 @@ export class ChatWidget extends LitElement {
   /** Registration label overrides, e.g. `{ phone: 'Mobile' }`. As an attribute, pass JSON. */
   @property({ type: Object }) labels: FieldText = {};
 
+  /**
+   * Optional async registration, e.g. to create the chat session on your
+   * server. Resolve with the user (its `id` identifies the visitor's messages)
+   * or throw: the error message is shown on the form.
+   */
+  @property({ attribute: false }) registerHandler?: (values: RegisterValues) => Promise<ChatUser>;
+  /** Who is typing on the other side, e.g. "Ana". Empty hides the indicator. */
+  @property() typing = '';
+
   /** The registered visitor. Set it to restore a previous session. */
   @property({ attribute: false }) user: ChatUser | null = null;
   @property({ attribute: false }) messages: ChatMessageData[] = [];
 
   @state() private editing = false;
+  @state() private registering = false;
+  @state() private registerError = '';
   @state() private unread = 0;
 
   @query('chat-launcher') private launcher!: ChatLauncher;
@@ -156,12 +168,7 @@ export class ChatWidget extends LitElement {
   }
 
   willUpdate(changed: PropertyValues<this>) {
-    for (const [prop, cssVar] of COLOR_PROPS) {
-      if (!changed.has(prop)) continue;
-      const value = this[prop];
-      if (value) this.style.setProperty(cssVar, value);
-      else this.style.removeProperty(cssVar);
-    }
+    syncBrandColors(this, changed);
     if (this.skipRegistration && !this.user) {
       this.user = { id: uid(), name: 'You', email: '', phone: '' };
     }
@@ -200,12 +207,17 @@ export class ChatWidget extends LitElement {
                 current-user-id=${this.user!.id}
                 notice=${this.notice}
               ></chat-thread>
+              <div class="typing">
+                ${this.typing ? html`<chat-typing-indicator name=${this.typing}></chat-typing-indicator>` : nothing}
+              </div>
               <chat-composer placeholder=${this.placeholder} @chat-send=${this.onSend}></chat-composer>
             </div>`
           : html`<chat-register-form
               .values=${this.user ?? NO_VALUES}
               .placeholders=${this.placeholders}
               .labels=${this.labels}
+              ?busy=${this.registering}
+              error=${this.registerError}
               @chat-register=${this.onRegister}
             ></chat-register-form>`}
       </chat-panel>
@@ -266,10 +278,23 @@ export class ChatWidget extends LitElement {
     this.focusView();
   }
 
-  private onRegister(e: CustomEvent<RegisterValues>) {
+  private async onRegister(e: CustomEvent<RegisterValues>) {
     e.stopPropagation();
     const sameUser = this.user?.email === e.detail.email;
-    this.user = { id: sameUser ? this.user!.id : uid(), ...e.detail };
+    let user: ChatUser = { id: sameUser ? this.user!.id : uid(), ...e.detail };
+    if (this.registerHandler) {
+      this.registering = true;
+      this.registerError = '';
+      try {
+        user = await this.registerHandler(e.detail);
+      } catch (err) {
+        this.registerError = err instanceof Error ? err.message : 'Could not start the chat.';
+        return;
+      } finally {
+        this.registering = false;
+      }
+    }
+    this.user = user;
     this.editing = false;
     this.emit('chat-register', this.user);
     this.focusView();

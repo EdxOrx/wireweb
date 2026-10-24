@@ -1,6 +1,6 @@
 import { LitElement, html, css } from 'lit';
 import { customElement, property } from 'lit/decorators.js';
-import { base } from './shared/theme';
+import { base } from './shared/theme.js';
 
 /**
  * The chat window shell: a card with a header row and a body that fills the

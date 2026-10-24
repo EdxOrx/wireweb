@@ -1,13 +1,14 @@
 import { LitElement, html, css, nothing } from 'lit';
 import { customElement, property } from 'lit/decorators.js';
-import { base } from './shared/theme';
-import { formatTime } from './shared/utils';
-import type { MessageStatus } from './shared/types';
-import './chat-avatar';
+import { base } from './shared/theme.js';
+import { formatTime } from './shared/utils.js';
+import type { MessageStatus } from './shared/types.js';
+import './chat-avatar.js';
 
 const STATUS_LABEL: Record<MessageStatus, string> = {
   sending: 'sending',
   sent: 'sent',
+  seen: 'seen',
   failed: 'not sent',
 };
 

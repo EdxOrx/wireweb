@@ -1,9 +1,9 @@
 import type { Meta, StoryObj } from '@storybook/web-components-vite';
 import { html } from 'lit';
-import { chevronDownIcon } from './shared/icons';
-import type { PresenceStatus } from './shared/types';
-import './chat-header';
-import './chat-button';
+import { chevronDownIcon } from './shared/icons.js';
+import type { PresenceStatus } from './shared/types.js';
+import './chat-header.js';
+import './chat-button.js';
 
 type Args = { heading: string; subtitle: string; status: PresenceStatus | ''; mark: string };
 

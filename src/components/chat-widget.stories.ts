@@ -1,10 +1,10 @@
 import type { Meta, StoryObj } from '@storybook/web-components-vite';
 import { html } from 'lit';
 import { expect, fn, userEvent, waitFor } from 'storybook/test';
-import { demoMessages, demoUser } from './shared/fixtures';
-import type { ChatMessageData, ChatUser } from './shared/types';
-import type { ChatWidget } from './chat-widget';
-import './chat-widget';
+import { demoMessages, demoUser } from './shared/fixtures.js';
+import type { ChatMessageData, ChatUser } from './shared/types.js';
+import type { ChatWidget } from './chat-widget.js';
+import './chat-widget.js';
 
 type Args = {
   heading: string;
@@ -246,4 +246,55 @@ export const CustomFieldText: Story = {
     );
     await expect(field('phone').shadowRoot!.querySelector('label')!.textContent).toBe('Mobile number');
   },
+};
+
+/**
+ * `registerHandler` lets your server create the session first. The form shows
+ * "Starting…" while it runs, and any thrown error is shown on the form.
+ * This one rejects the email `taken@example.com`.
+ */
+export const AsyncRegistration: Story = {
+  render: (args, { globals }) => html`
+    <chat-widget
+      open
+      theme=${args.theme ?? globals.theme}
+      heading=${args.heading}
+      .registerHandler=${async (values: { name: string; email: string; phone: string }) => {
+        await new Promise((r) => setTimeout(r, 600));
+        if (values.email === 'taken@example.com') throw new Error('That email already has an open chat.');
+        return { id: 'server-assigned-id', ...values };
+      }}
+      @chat-register=${args.onRegister}
+    ></chat-widget>
+  `,
+  play: async ({ canvasElement, args }) => {
+    const widget = canvasElement.querySelector('chat-widget')!;
+    const form = widget.shadowRoot!.querySelector('chat-register-form')!;
+    const input = (name: string) =>
+      form.shadowRoot!.querySelector(`chat-text-field[name="${name}"]`)!.shadowRoot!.querySelector('input')!;
+    await userEvent.type(input('name'), 'John Doe');
+    await userEvent.type(input('email'), 'taken@example.com');
+    await userEvent.type(input('phone'), '+1 (555) 123-4567{Enter}');
+    await waitFor(() => expect(form.error).toBe('That email already has an open chat.'), { timeout: 3000 });
+    await expect(args.onRegister).not.toHaveBeenCalled();
+
+    await userEvent.type(input('email'), '{Control>}a{/Control}john@example.com{Enter}');
+    await waitFor(() => expect(widget.user?.id).toBe('server-assigned-id'), { timeout: 3000 });
+    await expect(args.onRegister).toHaveBeenCalledOnce();
+  },
+};
+
+/** Set `typing` to show who is typing on the other side. */
+export const AgentTyping: Story = {
+  args: { ...Conversation.args },
+  render: (args, { globals }) => html`
+    <chat-widget
+      open
+      theme=${args.theme ?? globals.theme}
+      heading=${args.heading}
+      typing="Ana"
+      .user=${args.user}
+      .messages=${args.messages}
+    ></chat-widget>
+  `,
 };

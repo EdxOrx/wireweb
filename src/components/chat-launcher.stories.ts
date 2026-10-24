@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/web-components-vite';
 import { html } from 'lit';
 import { expect, fn, userEvent } from 'storybook/test';
-import './chat-launcher';
+import './chat-launcher.js';
 
 type Args = { open: boolean; unread: number; onToggle: (e: CustomEvent<{ open: boolean }>) => void };
 

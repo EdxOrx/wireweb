@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/web-components-vite';
 import { html } from 'lit';
-import './chat-badge';
+import './chat-badge.js';
 
 type Args = { count: number; max: number };
 

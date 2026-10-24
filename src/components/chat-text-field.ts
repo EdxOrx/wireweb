@@ -1,7 +1,7 @@
 import { LitElement, html, css, nothing } from 'lit';
-import { customElement, property, query } from 'lit/decorators.js';
+import { customElement, property, query, state } from 'lit/decorators.js';
 import { live } from 'lit/directives/live.js';
-import { base } from './shared/theme';
+import { base } from './shared/theme.js';
 
 /**
  * Labelled text input with hint and error message.
@@ -28,6 +28,32 @@ export class ChatTextField extends LitElement {
       label {
         font-weight: 600;
         font-size: 13px;
+      }
+      .control {
+        position: relative;
+        display: grid;
+      }
+      .reveal {
+        position: absolute;
+        right: 6px;
+        top: 50%;
+        transform: translateY(-50%);
+        height: 30px;
+        padding: 0 10px;
+        border: 0;
+        border-radius: 6px;
+        background: transparent;
+        color: var(--_ink-soft);
+        font-size: 12px;
+        font-weight: 600;
+        cursor: pointer;
+      }
+      .reveal:hover {
+        background: var(--_surface-2);
+        color: var(--_ink);
+      }
+      :host([revealable]) input {
+        padding-right: 64px;
       }
       input {
         width: 100%;
@@ -89,6 +115,12 @@ export class ChatTextField extends LitElement {
   @property() error = '';
   @property({ type: Boolean }) required = false;
   @property({ type: Boolean, reflect: true }) disabled = false;
+  /** Keeps the label for screen readers but hides it visually (e.g. search boxes). */
+  @property({ attribute: 'hide-label', type: Boolean }) hideLabel = false;
+  /** For `type="password"`: adds a Show/Hide toggle. */
+  @property({ type: Boolean, reflect: true }) revealable = false;
+
+  @state() private revealed = false;
 
   @query('input') private input!: HTMLInputElement;
   private internals = this.attachInternals();
@@ -96,11 +128,12 @@ export class ChatTextField extends LitElement {
   render() {
     const describedBy = [this.hint && 'hint', this.error && 'error'].filter(Boolean).join(' ');
     return html`
-      <label part="label" for="input">${this.label}</label>
+      <label part="label" for="input" class=${this.hideLabel ? 'sr' : ''}>${this.label}</label>
+      <div class="control">
       <input
         part="input"
         id="input"
-        type=${this.type}
+        type=${this.revealed ? 'text' : this.type}
         .value=${live(this.value)}
         placeholder=${this.placeholder || nothing}
         autocomplete=${(this.autocomplete || nothing) as never}
@@ -113,6 +146,17 @@ export class ChatTextField extends LitElement {
         @change=${this.onChange}
         @keydown=${this.onKeydown}
       />
+      ${this.revealable
+        ? html`<button
+            class="reveal"
+            type="button"
+            aria-label=${this.revealed ? `Hide ${this.label.toLowerCase()}` : `Show ${this.label.toLowerCase()}`}
+            @click=${() => (this.revealed = !this.revealed)}
+          >
+            ${this.revealed ? 'Hide' : 'Show'}
+          </button>`
+        : nothing}
+      </div>
       ${this.hint ? html`<div class="hint" id="hint">${this.hint}</div>` : nothing}
       <div class="error" id="error" aria-live="polite">${this.error}</div>
     `;

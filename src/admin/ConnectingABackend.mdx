@@ -1,0 +1,138 @@
+import { Meta } from '@storybook/addon-docs/blocks';
+
+<Meta title="Admin/Connecting a backend" />
+
+# Connecting a backend
+
+The inbox doesn't talk to any server by itself. You give `admin-app` a **transport**:
+an object that implements `AdminTransport` on top of whatever you use (your own
+REST/WebSocket API, Ably, Pusher, PubNub, Firebase…). The UI, the unread logic,
+read receipts and typing indicators stay the same.
+
+```js
+import 'your-chat/admin';
+
+const app = document.querySelector('admin-app');
+app.transport = new MyBackendTransport();
+```
+
+`MockAdminTransport` (used by these stories and `admin.html`) is a complete
+in-memory implementation you can copy as a starting point.
+
+## What the inbox calls
+
+| Method | When | What to do |
+| --- | --- | --- |
+| `signIn({ name, key })` | The agent submits the sign-in form | Authenticate, connect, return a JSON-safe session (e.g. `{ token, expiresAt }`) |
+| `resume(session)` | Page reload with a stored session | Reconnect with it; throw if it's no longer valid |
+| `signOut()` | Sign out | Disconnect and stop emitting events |
+| `recentVisitors()` | After connecting | Chats started recently (`[]` if you don't keep them) |
+| `history(channels, perChannel)` | After connecting, and when a chat is opened | Past messages, oldest first |
+| `watch(channels)` | For every known conversation | Start receiving its live events |
+| `send(channel, { id, text, author })` | The agent replies | Deliver it; resolve with the stored message |
+| `setTyping(channel, typing)` | The agent types or stops | Optional: forward to the visitor |
+| `markSeen(channel, seq)` | The agent reads a chat | Optional: forward a read receipt |
+
+`adminId` is the agent's user id: messages whose `authorId` matches it show as theirs.
+
+## What the inbox listens to
+
+Emit these through `on(type, listener)`:
+
+| Event | Payload |
+| --- | --- |
+| `visitor` | A new chat started: `{ visitorId, channel, name, email, phone, startedAt }` |
+| `message` | A message arrived (including echoes of the agent's own, matched by `id`) |
+| `typing` | `{ channel, typing }`: the visitor is typing |
+| `seen` | `{ channel, seq }`: the visitor read everything up to `seq` |
+| `presence` | `{ channel, online }`: the visitor came online or left |
+| `connection` | `{ state: 'connected' \| 'reconnecting' \| 'denied' }`; `denied` signs the agent out |
+
+A **channel** is whatever identifies one visitor session on your side: a room id,
+a conversation id, a topic. Sessions from the same email are grouped into one
+conversation, and replies go to the newest one.
+
+`seq` is any number that increases with each message: a timestamp, an
+auto-increment id, or your provider's cursor. It orders messages and decides
+what is unread and what has been seen.
+
+## Skeleton: REST + WebSocket
+
+```ts
+import type { AdminTransport, AdminCredentials, WireMessage } from 'your-chat/admin';
+
+export class MyBackendTransport implements AdminTransport {
+  readonly adminId = 'agent';
+  private socket?: WebSocket;
+  private listeners = new Map<string, Set<Function>>();
+
+  on(type, listener) {
+    if (!this.listeners.has(type)) this.listeners.set(type, new Set());
+    this.listeners.get(type)!.add(listener);
+    return () => this.listeners.get(type)!.delete(listener);
+  }
+  private emit(type: string, payload: unknown) {
+    this.listeners.get(type)?.forEach((l) => l(payload));
+  }
+
+  async signIn({ key }: AdminCredentials) {
+    const res = await fetch('/api/agent/session', { method: 'POST', headers: { Authorization: `Bearer ${key}` } });
+    if (!res.ok) throw new Error("That key isn't valid."); // shown on the sign-in form
+    const session = await res.json(); // e.g. { token, expiresAt }
+    await this.resume(session);
+    return session;
+  }
+
+  async resume({ token }) {
+    this.socket = new WebSocket(`wss://chat.example.com/agent?token=${token}`);
+    this.socket.onopen = () => this.emit('connection', { state: 'connected' });
+    this.socket.onclose = () => this.emit('connection', { state: 'reconnecting' });
+    // Forward your server's events: { type: 'message' | 'visitor' | 'typing' | 'seen' | 'presence', ...payload }
+    this.socket.onmessage = (e) => {
+      const { type, ...payload } = JSON.parse(e.data);
+      this.emit(type, payload);
+    };
+  }
+
+  signOut() {
+    this.socket?.close();
+  }
+
+  async recentVisitors() {
+    return (await fetch('/api/agent/visitors')).json();
+  }
+
+  async history(channels: string[], perChannel: number): Promise<WireMessage[]> {
+    const qs = new URLSearchParams({ channels: channels.join(','), limit: String(perChannel) });
+    return (await fetch(`/api/agent/history?${qs}`)).json();
+  }
+
+  watch(channels: string[]) {
+    this.socket?.send(JSON.stringify({ type: 'watch', channels }));
+  }
+
+  async send(channel: string, message: { id: string; text: string; author: string }) {
+    const res = await fetch(`/api/agent/channels/${channel}/messages`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(message),
+    });
+    if (!res.ok) throw new Error('Send failed'); // the message shows "not sent"
+    return res.json(); // the stored WireMessage, with its seq
+  }
+
+  setTyping(channel: string, typing: boolean) {
+    this.socket?.send(JSON.stringify({ type: 'typing', channel, typing }));
+  }
+
+  markSeen(channel: string, seq: number) {
+    this.socket?.send(JSON.stringify({ type: 'seen', channel, seq }));
+  }
+}
+```
+
+## Security
+
+The sign-in form only collects values and hands them to your `signIn`. Keep
+secrets (API secret keys, signing keys) on your server, and give the browser a
+short-lived token that only allows what an agent needs.

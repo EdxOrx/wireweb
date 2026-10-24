@@ -1,17 +1,20 @@
 import { LitElement, html, css } from 'lit';
 import { customElement, property, query, state } from 'lit/decorators.js';
 import { live } from 'lit/directives/live.js';
-import { base } from './shared/theme';
-import { sendIcon } from './shared/icons';
-import './chat-button';
+import { base } from './shared/theme.js';
+import { sendIcon } from './shared/icons.js';
+import './chat-button.js';
 
 const MAX_HEIGHT = 110;
+const TYPING_IDLE_MS = 3000;
 const supportsFieldSizing = globalThis.CSS?.supports?.('field-sizing', 'content') ?? false;
 
 /**
  * Message input with send button. Enter sends, Shift+Enter adds a new line.
  *
  * @fires chat-send - `{ text }` when the user sends a non-empty message.
+ * @fires chat-typing - `{ typing }` when the user starts typing, and again
+ *   (`false`) after 3s idle, on send, or when the text is cleared.
  * @csspart textarea
  */
 @customElement('chat-composer')
@@ -73,6 +76,8 @@ export class ChatComposer extends LitElement {
 
   @state() private value = '';
   @query('textarea') private textarea!: HTMLTextAreaElement;
+  private typing = false;
+  private typingTimer?: ReturnType<typeof setTimeout>;
 
   render() {
     return html`
@@ -103,6 +108,7 @@ export class ChatComposer extends LitElement {
     if (!text || this.disabled) return;
     this.dispatchEvent(new CustomEvent('chat-send', { detail: { text }, bubbles: true, composed: true }));
     this.value = '';
+    this.setTyping(false);
     this.updateComplete.then(() => {
       this.autosize();
       this.textarea.focus();
@@ -112,6 +118,22 @@ export class ChatComposer extends LitElement {
   private onInput() {
     this.value = this.textarea.value;
     this.autosize();
+    clearTimeout(this.typingTimer);
+    if (!this.value.trim()) return this.setTyping(false);
+    this.setTyping(true);
+    this.typingTimer = setTimeout(() => this.setTyping(false), TYPING_IDLE_MS);
+  }
+
+  private setTyping(typing: boolean) {
+    if (!typing) clearTimeout(this.typingTimer);
+    if (typing === this.typing) return;
+    this.typing = typing;
+    this.dispatchEvent(new CustomEvent('chat-typing', { detail: { typing }, bubbles: true, composed: true }));
+  }
+
+  disconnectedCallback() {
+    super.disconnectedCallback();
+    this.setTyping(false);
   }
 
   private onKeydown(e: KeyboardEvent) {

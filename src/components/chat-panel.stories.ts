@@ -1,13 +1,13 @@
 import type { Meta, StoryObj } from '@storybook/web-components-vite';
 import { html } from 'lit';
-import { chevronDownIcon } from './shared/icons';
-import { demoMessages, demoUser } from './shared/fixtures';
-import './chat-panel';
-import './chat-header';
-import './chat-button';
-import './chat-thread';
-import './chat-composer';
-import './chat-register-form';
+import { chevronDownIcon } from './shared/icons.js';
+import { demoMessages, demoUser } from './shared/fixtures.js';
+import './chat-panel.js';
+import './chat-header.js';
+import './chat-button.js';
+import './chat-thread.js';
+import './chat-composer.js';
+import './chat-register-form.js';
 
 type Args = { label: string };
 

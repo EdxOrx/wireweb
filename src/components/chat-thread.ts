@@ -1,10 +1,11 @@
 import { LitElement, html, css, nothing, type PropertyValues } from 'lit';
 import { customElement, property } from 'lit/decorators.js';
 import { repeat } from 'lit/directives/repeat.js';
-import { base } from './shared/theme';
-import type { ChatMessageData } from './shared/types';
-import './chat-message';
-import './chat-notice';
+import { base } from './shared/theme.js';
+import type { ChatMessageData } from './shared/types.js';
+import { formatDay, sameDay } from './shared/utils.js';
+import './chat-message.js';
+import './chat-notice.js';
 
 /**
  * Scrollable message list. Messages from `currentUserId` render as "mine".
@@ -26,6 +27,15 @@ export class ChatThread extends LitElement {
         padding: 16px 14px;
         background: var(--_bg);
       }
+      .day {
+        align-self: center;
+        margin: 6px 0 2px;
+        color: var(--_ink-soft);
+        font-size: 11.5px;
+        font-weight: 600;
+        letter-spacing: 0.04em;
+        text-transform: uppercase;
+      }
       .empty {
         margin: auto;
         color: var(--_ink-soft);
@@ -40,6 +50,8 @@ export class ChatThread extends LitElement {
   @property() notice = '';
   /** Shown when there are no messages. */
   @property({ attribute: 'empty-text' }) emptyText = '';
+  /** Shows "Today", "Yesterday"… between messages from different days. */
+  @property({ attribute: 'day-dividers', type: Boolean }) dayDividers = false;
   /** Accessible name of the message log. */
   @property() label = 'Messages';
 
@@ -67,7 +79,9 @@ export class ChatThread extends LitElement {
       ${repeat(
         this.messages,
         (m) => m.id,
-        (m) => html`<chat-message
+        (m, i) => html`${this.dayDividers && (i === 0 || !sameDay(this.messages[i - 1].ts, m.ts))
+            ? html`<div class="day" role="separator">${formatDay(m.ts)}</div>`
+            : nothing}<chat-message
           .author=${m.author}
           .text=${m.text}
           .timestamp=${m.ts}

@@ -1,24 +1,44 @@
 {
+  "name": "webchat-ui",
+  "version": "0.1.0",
   "type": "module",
+  "description": "Lit chat widget and agent inbox. Bring your own backend.",
+  "exports": {
+    ".": {
+      "types": "./lib/components/index.d.ts",
+      "default": "./lib/components/index.js"
+    },
+    "./admin": {
+      "types": "./lib/admin/index.d.ts",
+      "default": "./lib/admin/index.js"
+    }
+  },
+  "files": [
+    "lib"
+  ],
+  "sideEffects": true,
   "scripts": {
-    "dev": "bun ./index.html",
-    "build": "bun build ./index.html --outdir=dist --minify",
+    "dev": "bun ./index.html ./admin.html",
+    "build": "bun build ./index.html ./admin.html --outdir=dist --minify --splitting",
     "storybook": "storybook dev -p 6006",
-    "build-storybook": "storybook build"
+    "build-storybook": "storybook build",
+    "build:lib": "tsc -p tsconfig.lib.json",
+    "dev:lib": "tsc -p tsconfig.lib.json --watch --preserveWatchOutput"
   },
   "dependencies": {
     "lit": "^3.3.3"
   },
   "devDependencies": {
-    "storybook": "^10.6.1",
-    "@storybook/web-components-vite": "^10.6.1",
     "@chromatic-com/storybook": "latest",
-    "@storybook/addon-vitest": "^10.6.1",
     "@storybook/addon-a11y": "^10.6.1",
     "@storybook/addon-docs": "^10.6.1",
-    "vitest": "latest",
+    "@storybook/addon-vitest": "^10.6.1",
+    "@storybook/web-components-vite": "^10.6.1",
     "@vitest/browser-playwright": "latest",
     "@vitest/coverage-v8": "latest",
-    "playwright": "latest"
+    "playwright": "latest",
+    "storybook": "^10.6.1",
+    "typescript": "5",
+    "vitest": "latest"
   }
 }

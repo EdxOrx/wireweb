@@ -1,10 +1,10 @@
 import { LitElement, html, css, nothing, type PropertyValues } from 'lit';
 import { customElement, property, state } from 'lit/decorators.js';
-import { base } from './shared/theme';
-import type { RegisterValues } from './shared/types';
-import type { ChatTextField } from './chat-text-field';
-import './chat-text-field';
-import './chat-button';
+import { base } from './shared/theme.js';
+import type { RegisterValues } from './shared/types.js';
+import type { ChatTextField } from './chat-text-field.js';
+import './chat-text-field.js';
+import './chat-button.js';
 
 type Field = keyof RegisterValues;
 
@@ -77,6 +77,11 @@ export class ChatRegisterForm extends LitElement {
         display: grid;
         gap: 13px;
       }
+      .error {
+        margin: 0;
+        color: var(--_danger);
+        font-size: 13px;
+      }
       .hint {
         margin: 0;
         color: var(--_ink-soft);
@@ -88,6 +93,11 @@ export class ChatRegisterForm extends LitElement {
   @property() heading = 'Hi! Tell us who you are';
   @property() lede = "We'll use these details to reply to you.";
   @property({ attribute: 'submit-label' }) submitLabel = 'Start chatting';
+  /** Disables the form and shows `busy-label` on the button, e.g. while your server starts the chat. */
+  @property({ type: Boolean, reflect: true }) busy = false;
+  @property({ attribute: 'busy-label' }) busyLabel = 'Starting…';
+  /** Error for the whole form, e.g. from your server. */
+  @property() error = '';
   /** Small print under the button. */
   @property() hint = '';
   /** Pre-filled values, e.g. when the user edits their details. */
@@ -129,7 +139,8 @@ export class ChatRegisterForm extends LitElement {
             @focusout=${() => this.data[f.key] && this.check(f.key)}
           ></chat-text-field>`,
         )}
-        <chat-button type="submit">${this.submitLabel}</chat-button>
+        ${this.error ? html`<p class="error" role="alert">${this.error}</p>` : nothing}
+        <chat-button type="submit" ?disabled=${this.busy}>${this.busy ? this.busyLabel : this.submitLabel}</chat-button>
         ${this.hint ? html`<p class="hint">${this.hint}</p>` : nothing}
       </form>
     `;
@@ -148,6 +159,7 @@ export class ChatRegisterForm extends LitElement {
 
   private onSubmit(e: SubmitEvent) {
     e.preventDefault();
+    if (this.busy) return;
     const invalid = FIELDS.map((f) => f.key).filter((key) => !this.check(key));
     if (invalid.length) {
       this.updateComplete.then(() =>

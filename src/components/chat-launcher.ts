@@ -1,8 +1,8 @@
 import { LitElement, html, css } from 'lit';
 import { customElement, property } from 'lit/decorators.js';
-import { base } from './shared/theme';
-import { chatIcon, closeIcon } from './shared/icons';
-import './chat-badge';
+import { base } from './shared/theme.js';
+import { chatIcon, closeIcon } from './shared/icons.js';
+import './chat-badge.js';
 
 /**
  * Round floating button that opens and closes the chat. It does not position
