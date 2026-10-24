@@ -15,7 +15,8 @@ const supportsFieldSizing = globalThis.CSS?.supports?.('field-sizing', 'content'
  * @fires chat-send - `{ text }` when the user sends a non-empty message.
  * @fires chat-typing - `{ typing }` when the user starts typing, repeated every
  *   3s while they keep typing (receivers expire a "typing" that isn't
- *   refreshed), and `false` after 3s idle, on send, or when the text is cleared.
+ *   refreshed), and `false` after 3s idle, on send, when the text is cleared,
+ *   or on removal (then dispatched from its former parent or shadow root).
  * @csspart textarea
  */
 @customElement('chat-composer')
@@ -80,6 +81,8 @@ export class ChatComposer extends LitElement {
   private typing = false;
   private typingTimer?: ReturnType<typeof setTimeout>;
   private typingSentAt = 0;
+  /** Where the composer was attached: the parent, then the root as a fallback. */
+  private anchors: Node[] = [];
 
   render() {
     return html`
@@ -126,18 +129,28 @@ export class ChatComposer extends LitElement {
     this.typingTimer = setTimeout(() => this.setTyping(false), TYPING_IDLE_MS);
   }
 
-  private setTyping(typing: boolean) {
+  private setTyping(typing: boolean, target: EventTarget = this) {
     if (!typing) clearTimeout(this.typingTimer);
     const refresh = typing && Date.now() - this.typingSentAt >= TYPING_IDLE_MS;
     if (typing === this.typing && !refresh) return;
     this.typing = typing;
     if (typing) this.typingSentAt = Date.now();
-    this.dispatchEvent(new CustomEvent('chat-typing', { detail: { typing }, bubbles: true, composed: true }));
+    target.dispatchEvent(new CustomEvent('chat-typing', { detail: { typing }, bubbles: true, composed: true }));
+  }
+
+  connectedCallback() {
+    super.connectedCallback();
+    this.anchors = [this.parentNode, this.getRootNode()].filter((n): n is Node => !!n);
   }
 
   disconnectedCallback() {
     super.disconnectedCallback();
-    this.setTyping(false);
+    // An event from a removed element reaches no one: announce the end of
+    // typing from where the composer was, if that is still in the page.
+    const target = this.anchors.find((n) => n.isConnected);
+    this.anchors = [];
+    if (target) this.setTyping(false, target);
+    else clearTimeout(this.typingTimer);
   }
 
   private onKeydown(e: KeyboardEvent) {

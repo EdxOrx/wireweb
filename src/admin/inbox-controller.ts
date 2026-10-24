@@ -106,6 +106,8 @@ export class InboxController implements ReactiveController {
    */
   private generation = 0;
   private listCache?: InboxConversation[];
+  /** The channel last told the agent is typing, until told they stopped. */
+  private typingChannel?: string;
   /** Read positions by conversation, read from storage once and written back debounced. */
   private lastReadMap?: Record<string, number>;
   private lastReadTimer?: ReturnType<typeof setTimeout>;
@@ -243,8 +245,14 @@ export class InboxController implements ReactiveController {
   }
 
   setTyping(typing: boolean) {
+    // "Stopped" goes to whoever was told "typing": the composer reports it on
+    // removal, after `activeId` has already moved to the next conversation.
+    const previous = this.typingChannel;
     const c = this.activeId ? this.conversations.get(this.activeId) : undefined;
-    if (c) this.transport?.setTyping(latest(c).channel, typing);
+    const channel = typing && c ? latest(c).channel : undefined;
+    if (previous && previous !== channel) this.transport?.setTyping(previous, false);
+    if (channel) this.transport?.setTyping(channel, true);
+    this.typingChannel = channel;
   }
 
   // ---------------------------------------------------------------- loading
@@ -316,6 +324,7 @@ export class InboxController implements ReactiveController {
     this.conversations.forEach((c) => clearTimeout(c.typingTimer));
     this.conversations.clear();
     this.listCache = undefined;
+    this.typingChannel = undefined;
     this.byChannel.clear();
     this.online.clear();
     this.activeId = null;

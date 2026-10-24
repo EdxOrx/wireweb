@@ -58,6 +58,7 @@ export class ChatThread extends LitElement {
   private internals = this.attachInternals();
   private initialIds: Set<string> | null = null;
   private wasAtBottom = true;
+  private lastId?: string;
 
   willUpdate(changed: PropertyValues<this>) {
     this.internals.role = 'log';
@@ -97,7 +98,11 @@ export class ChatThread extends LitElement {
   updated(changed: PropertyValues<this>) {
     if (!changed.has('messages')) return;
     const last = this.messages.at(-1);
-    if (this.wasAtBottom || last?.authorId === this.currentUserId) this.scrollToEnd();
+    // Follow the user's own new message, but not status changes ("sent",
+    // "seen") of their last one, which would undo scrolling up.
+    const sentNew = !!last && last.id !== this.lastId && last.authorId === this.currentUserId;
+    this.lastId = last?.id;
+    if (this.wasAtBottom || sentNew) this.scrollToEnd();
   }
 
   /** Scrolls to the newest message once child messages have rendered. */
