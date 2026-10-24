@@ -13,8 +13,9 @@ const supportsFieldSizing = globalThis.CSS?.supports?.('field-sizing', 'content'
  * Message input with send button. Enter sends, Shift+Enter adds a new line.
  *
  * @fires chat-send - `{ text }` when the user sends a non-empty message.
- * @fires chat-typing - `{ typing }` when the user starts typing, and again
- *   (`false`) after 3s idle, on send, or when the text is cleared.
+ * @fires chat-typing - `{ typing }` when the user starts typing, repeated every
+ *   3s while they keep typing (receivers expire a "typing" that isn't
+ *   refreshed), and `false` after 3s idle, on send, or when the text is cleared.
  * @csspart textarea
  */
 @customElement('chat-composer')
@@ -78,6 +79,7 @@ export class ChatComposer extends LitElement {
   @query('textarea') private textarea!: HTMLTextAreaElement;
   private typing = false;
   private typingTimer?: ReturnType<typeof setTimeout>;
+  private typingSentAt = 0;
 
   render() {
     return html`
@@ -126,8 +128,10 @@ export class ChatComposer extends LitElement {
 
   private setTyping(typing: boolean) {
     if (!typing) clearTimeout(this.typingTimer);
-    if (typing === this.typing) return;
+    const refresh = typing && Date.now() - this.typingSentAt >= TYPING_IDLE_MS;
+    if (typing === this.typing && !refresh) return;
     this.typing = typing;
+    if (typing) this.typingSentAt = Date.now();
     this.dispatchEvent(new CustomEvent('chat-typing', { detail: { typing }, bubbles: true, composed: true }));
   }
 

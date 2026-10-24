@@ -54,6 +54,10 @@ interface Conversation {
   typing: boolean;
   typingTimer?: ReturnType<typeof setTimeout>;
   fullHistory: boolean;
+  loadingHistory?: boolean;
+  /** Cached UI view and sorted messages; cleared by `invalidate`. */
+  view?: InboxConversation;
+  sorted?: WireMessage[];
 }
 
 const read = <T>(storage: Storage, key: string, fallback: T): T => {
@@ -96,6 +100,12 @@ export class InboxController implements ReactiveController {
   private online = new Map<string, boolean>();
   private unsubscribe: (() => void)[] = [];
   private connected = false;
+  /**
+   * Bumped by every sign-in, restore and reset. An async step that resumes
+   * under a different generation was superseded and must not touch state.
+   */
+  private generation = 0;
+  private listCache?: InboxConversation[];
   /** Read positions by conversation, read from storage once and written back debounced. */
   private lastReadMap?: Record<string, number>;
   private lastReadTimer?: ReturnType<typeof setTimeout>;
@@ -135,17 +145,21 @@ export class InboxController implements ReactiveController {
   }
 
   async signIn(credentials: AdminCredentials) {
-    if (!this.transport) return;
+    const transport = this.transport;
+    if (!transport) return;
+    const gen = ++this.generation;
     this.phase = 'signing-in';
     this.error = '';
     this.update();
     try {
-      const session = await this.transport.signIn(credentials);
-      this.me = { id: this.transport.adminId, name: credentials.name.trim() || 'Agent' };
+      const session = await transport.signIn(credentials);
+      if (gen !== this.generation) return;
+      this.me = { id: transport.adminId, name: credentials.name.trim() || 'Agent' };
       write(sessionStorage, STORAGE.session, { session, me: this.me });
       write(localStorage, STORAGE.prefs, { name: credentials.name.trim() });
-      await this.load();
+      await this.load(gen);
     } catch (err) {
+      if (gen !== this.generation) return;
       this.phase = 'signed-out';
       this.error = err instanceof Error ? err.message : 'Could not sign in.';
       this.update();
@@ -163,9 +177,9 @@ export class InboxController implements ReactiveController {
 
   /** The conversations as the UI shows them, newest activity first. */
   get list(): InboxConversation[] {
-    return [...this.conversations.values()]
+    return (this.listCache ??= [...this.conversations.values()]
       .map((c) => this.view(c))
-      .sort((a, b) => b.updatedAt - a.updatedAt);
+      .sort((a, b) => b.updatedAt - a.updatedAt));
   }
 
   get active(): InboxConversation | null {
@@ -179,11 +193,20 @@ export class InboxController implements ReactiveController {
     this.update();
     if (!c) return;
     this.markRead(c);
-    if (!c.fullHistory && this.transport) {
-      c.fullHistory = true;
+    if (c.fullHistory || c.loadingHistory || !this.transport) return;
+    const gen = this.generation;
+    c.loadingHistory = true;
+    try {
       const history = await this.transport.history(c.visitors.map((v) => v.channel), FULL_HISTORY);
+      if (gen !== this.generation) return;
       history.forEach((m) => this.addMessage(m, false));
+      c.fullHistory = true;
       this.update();
+    } catch (err) {
+      // Not fatal: the preview is still there, and the next open retries.
+      console.error('Could not load the conversation history', err);
+    } finally {
+      c.loadingHistory = false;
     }
   }
 
@@ -192,6 +215,7 @@ export class InboxController implements ReactiveController {
     const lastVisitor = c && this.lastVisitorMessage(c);
     if (!c || !lastVisitor) return;
     c.lastRead = lastVisitor.seq - 1;
+    this.invalidate(c);
     this.persistLastRead();
     if (this.activeId === id) this.activeId = null;
     this.update();
@@ -213,6 +237,7 @@ export class InboxController implements ReactiveController {
       console.error('Send failed', err);
       const failed = c.messages.get(id);
       if (failed) c.messages.set(id, { ...failed, status: 'failed' });
+      this.invalidate(c, true);
     }
     this.update();
   }
@@ -226,29 +251,36 @@ export class InboxController implements ReactiveController {
 
   private async restore() {
     const stored = read<{ session: AdminSession; me: InboxController['me'] } | null>(sessionStorage, STORAGE.session, null);
-    if (!this.transport || !stored || (stored.session.expiresAt ?? Infinity) < Date.now()) return;
+    const transport = this.transport;
+    if (!transport || !stored || (stored.session.expiresAt ?? Infinity) < Date.now()) return;
+    const gen = ++this.generation;
     this.phase = 'signing-in';
     this.update();
     try {
-      await this.transport.resume(stored.session);
+      await transport.resume(stored.session);
+      if (gen !== this.generation) return;
       this.me = stored.me;
-      await this.load();
+      await this.load(gen);
     } catch {
+      if (gen !== this.generation) return;
       this.signOut('Your session ended. Sign in again.');
     }
   }
 
-  private async load() {
+  private async load(gen: number) {
     const transport = this.transport!;
     this.attach(transport);
     const known = prune(read<VisitorInfo[]>(localStorage, STORAGE.visitors, []));
     const recent = await transport.recentVisitors();
+    if (gen !== this.generation) return;
     [...known, ...recent].forEach((v) => this.addVisitor(v, false));
     this.persistVisitors();
 
     const channels = [...this.byChannel.keys()];
     transport.watch(channels);
-    (await transport.history(channels, PREVIEW_HISTORY)).forEach((m) => this.addMessage(m, false));
+    const history = await transport.history(channels, PREVIEW_HISTORY);
+    if (gen !== this.generation) return;
+    history.forEach((m) => this.addMessage(m, false));
     this.phase = 'ready';
     this.update();
   }
@@ -262,6 +294,8 @@ export class InboxController implements ReactiveController {
       transport.on('seen', ({ channel, seq }) => this.onSeen(channel, seq)),
       transport.on('presence', ({ channel, online }) => {
         this.online.set(channel, online);
+        const c = this.conversations.get(this.byChannel.get(channel) ?? '');
+        if (c) this.invalidate(c);
         this.update();
       }),
       transport.on('connection', ({ state }) => {
@@ -278,8 +312,10 @@ export class InboxController implements ReactiveController {
   }
 
   private reset() {
+    this.generation++;
     this.conversations.forEach((c) => clearTimeout(c.typingTimer));
     this.conversations.clear();
+    this.listCache = undefined;
     this.byChannel.clear();
     this.online.clear();
     this.activeId = null;
@@ -301,6 +337,7 @@ export class InboxController implements ReactiveController {
     c.visitors.push(v);
     c.visitors.sort((a, b) => a.startedAt - b.startedAt);
     this.byChannel.set(v.channel, id);
+    this.invalidate(c);
     if (!live) return;
     this.persistVisitors();
     this.transport?.watch([v.channel]);
@@ -322,6 +359,7 @@ export class InboxController implements ReactiveController {
       c.lastRead = Math.max(c.lastRead, m.seq);
     }
     c.messages.set(m.id, { ...existing, ...m, status });
+    this.invalidate(c, true);
     if (!live) return;
 
     if (!mine) {
@@ -337,6 +375,7 @@ export class InboxController implements ReactiveController {
     if (!c) return;
     clearTimeout(c.typingTimer);
     c.typing = typing;
+    this.invalidate(c);
     // Like the widget: a "typing" that is never cancelled expires.
     if (typing) c.typingTimer = setTimeout(() => this.onTyping(channel, false), TYPING_TIMEOUT_MS * 2);
     this.update();
@@ -349,6 +388,7 @@ export class InboxController implements ReactiveController {
     for (const [id, m] of c.messages) {
       if (m.authorId === this.me.id && m.seq <= seq && m.status === 'sent') c.messages.set(id, { ...m, status: 'seen' });
     }
+    this.invalidate(c, true);
     this.update();
   }
 
@@ -367,7 +407,10 @@ export class InboxController implements ReactiveController {
   private markRead(c: Conversation) {
     const lastVisitor = this.lastVisitorMessage(c);
     if (!lastVisitor) return;
-    c.lastRead = Math.max(c.lastRead, lastVisitor.seq);
+    if (lastVisitor.seq > c.lastRead) {
+      c.lastRead = lastVisitor.seq;
+      this.invalidate(c);
+    }
     this.persistLastRead();
     if (lastVisitor.seq > c.seenSent) {
       c.seenSent = lastVisitor.seq;
@@ -383,11 +426,23 @@ export class InboxController implements ReactiveController {
     return last;
   }
 
+  /**
+   * Drops a conversation's cached view after it changed, and its sorted
+   * messages if those changed. Unchanged conversations keep their objects, so
+   * the UI doesn't re-render them (or the open thread) on unrelated updates.
+   */
+  private invalidate(c: Conversation, messages = false) {
+    c.view = undefined;
+    if (messages) c.sorted = undefined;
+    this.listCache = undefined;
+  }
+
   private view(c: Conversation): InboxConversation {
+    if (c.view) return c.view;
     const v = latest(c);
-    const messages = [...c.messages.values()].sort((a, b) => a.seq - b.seq);
+    const messages = (c.sorted ??= [...c.messages.values()].sort((a, b) => a.seq - b.seq));
     const lastVisitor = this.lastVisitorMessage(c);
-    return {
+    return (c.view = {
       id: c.id,
       name: v.name,
       email: v.email,
@@ -399,7 +454,7 @@ export class InboxController implements ReactiveController {
       online: this.online.get(v.channel),
       typing: c.typing,
       updatedAt: messages.at(-1)?.ts ?? v.startedAt,
-    };
+    });
   }
 
   private persistVisitors() {
