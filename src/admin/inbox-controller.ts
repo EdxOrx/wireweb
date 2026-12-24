@@ -17,18 +17,20 @@ import type {
  *  - conversations are keyed by email, so a returning visitor's new sessions
  *    (new channels) merge into one thread; replies go to the latest channel;
  *  - known visitors and per-conversation read positions persist in
- *    localStorage, the signed-in session in sessionStorage (never the admin key);
+ *    localStorage, the signed-in session in sessionStorage (never the admin key),
+ *    all under `storageKey`;
  *  - a conversation is unread when it has visitor messages newer than the
  *    last one the agent read; opening it sends a "seen" receipt;
  *  - the full history of a conversation loads when it is first opened.
  */
 
-const STORAGE = {
-  visitors: 'chat-admin.visitors',
-  lastRead: 'chat-admin.last-read',
-  prefs: 'chat-admin.prefs',
-  session: 'chat-admin.session',
-};
+/** Storage keys under a prefix, so several inboxes on one site (e.g. one per backend) don't mix. */
+const storageKeys = (prefix: string) => ({
+  visitors: `${prefix}.visitors`,
+  lastRead: `${prefix}.last-read`,
+  prefs: `${prefix}.prefs`,
+  session: `${prefix}.session`,
+});
 const TYPING_TIMEOUT_MS = 3000;
 const LAST_READ_WRITE_DELAY_MS = 1000;
 const VISITOR_RETENTION_MS = 30 * 24 * 60 * 60 * 1000;
@@ -91,6 +93,11 @@ export class InboxController implements ReactiveController {
   connection: ConnectionState | null = null;
   me = { id: '', name: '' };
   activeId: string | null = null;
+  /**
+   * Prefix of the storage keys. Give each inbox on the same site its own
+   * (e.g. one per backend), and set it before the transport.
+   */
+  storageKey = 'chat-admin';
   /** Called for things worth a toast: new chats, new messages elsewhere. */
   onNotify?: (text: string) => void;
 
@@ -143,7 +150,7 @@ export class InboxController implements ReactiveController {
   }
 
   get prefs(): AdminPrefs {
-    return read(localStorage, STORAGE.prefs, { name: '' });
+    return read(localStorage, this.keys.prefs, { name: '' });
   }
 
   async signIn(credentials: AdminCredentials) {
@@ -157,8 +164,8 @@ export class InboxController implements ReactiveController {
       const session = await transport.signIn(credentials);
       if (gen !== this.generation) return;
       this.me = { id: transport.adminId, name: credentials.name.trim() || 'Agent' };
-      write(sessionStorage, STORAGE.session, { session, me: this.me });
-      write(localStorage, STORAGE.prefs, { name: credentials.name.trim() });
+      write(sessionStorage, this.keys.session, { session, me: this.me });
+      write(localStorage, this.keys.prefs, { name: credentials.name.trim() });
       await this.load(gen);
     } catch (err) {
       if (gen !== this.generation) return;
@@ -171,7 +178,7 @@ export class InboxController implements ReactiveController {
   signOut(reason = '') {
     this.detach();
     this.transport?.signOut();
-    write(sessionStorage, STORAGE.session, undefined);
+    write(sessionStorage, this.keys.session, undefined);
     this.reset();
     this.error = reason;
     this.update();
@@ -258,7 +265,7 @@ export class InboxController implements ReactiveController {
   // ---------------------------------------------------------------- loading
 
   private async restore() {
-    const stored = read<{ session: AdminSession; me: InboxController['me'] } | null>(sessionStorage, STORAGE.session, null);
+    const stored = read<{ session: AdminSession; me: InboxController['me'] } | null>(sessionStorage, this.keys.session, null);
     const transport = this.transport;
     if (!transport || !stored || (stored.session.expiresAt ?? Infinity) < Date.now()) return;
     const gen = ++this.generation;
@@ -278,7 +285,7 @@ export class InboxController implements ReactiveController {
   private async load(gen: number) {
     const transport = this.transport!;
     this.attach(transport);
-    const known = prune(read<VisitorInfo[]>(localStorage, STORAGE.visitors, []));
+    const known = prune(read<VisitorInfo[]>(localStorage, this.keys.visitors, []));
     const recent = await transport.recentVisitors();
     if (gen !== this.generation) return;
     [...known, ...recent].forEach((v) => this.addVisitor(v, false));
@@ -468,7 +475,7 @@ export class InboxController implements ReactiveController {
 
   private persistVisitors() {
     const kept = prune([...this.conversations.values()].flatMap((c) => c.visitors));
-    write(localStorage, STORAGE.visitors, kept);
+    write(localStorage, this.keys.visitors, kept);
     // Forget read positions of conversations no longer remembered.
     const keys = new Set(kept.map(conversationKey));
     const all = this.lastReads;
@@ -477,7 +484,7 @@ export class InboxController implements ReactiveController {
   }
 
   private get lastReads() {
-    return (this.lastReadMap ??= read<Record<string, number>>(localStorage, STORAGE.lastRead, {}));
+    return (this.lastReadMap ??= read<Record<string, number>>(localStorage, this.keys.lastRead, {}));
   }
 
   private persistLastRead() {
@@ -493,7 +500,11 @@ export class InboxController implements ReactiveController {
   private flushLastRead() {
     clearTimeout(this.lastReadTimer);
     this.lastReadTimer = undefined;
-    if (this.lastReadMap) write(localStorage, STORAGE.lastRead, this.lastReadMap);
+    if (this.lastReadMap) write(localStorage, this.keys.lastRead, this.lastReadMap);
+  }
+
+  private get keys() {
+    return storageKeys(this.storageKey);
   }
 
   private update() {

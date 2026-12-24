@@ -18,6 +18,9 @@ import './admin-conversation-view.js';
  * Give it a transport and it does the rest:
  *   app.transport = new MyBackendTransport(); // implements AdminTransport
  *
+ * Several inboxes on one site (e.g. one per backend) each need their own
+ * `storage-key`, so they don't share remembered visitors and sessions.
+ *
  * Supports the same theming as `chat-widget`: `theme`, `primary`,
  * `primary-dark`, `on-primary`, `on-primary-dark` and the --chat-* properties.
  *
@@ -72,6 +75,8 @@ export class AdminApp extends LitElement {
   @property({ attribute: false }) transport?: AdminTransport;
   @property({ reflect: true }) theme: 'auto' | 'light' | 'dark' = 'auto';
   @property() brand = 'Chat Inbox';
+  /** Prefix of the keys the inbox keeps in localStorage and sessionStorage. */
+  @property({ attribute: 'storage-key' }) storageKey = 'chat-admin';
   @property() primary = '';
   @property({ attribute: 'primary-dark' }) primaryDark = '';
   @property({ attribute: 'on-primary' }) onPrimary = '';
@@ -95,6 +100,8 @@ export class AdminApp extends LitElement {
 
   willUpdate(changed: PropertyValues<this>) {
     syncBrandColors(this, changed);
+    // Before the transport, which restores the session stored under these keys.
+    if (changed.has('storageKey')) this.inbox.storageKey = this.storageKey;
     if (changed.has('transport')) this.inbox.setTransport(this.transport);
   }
 
