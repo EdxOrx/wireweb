@@ -27,6 +27,10 @@ export class ChatThread extends LitElement {
         padding: 16px 14px;
         background: var(--_bg);
       }
+      :host(:focus-visible) {
+        outline: 2px solid var(--_accent-ink);
+        outline-offset: -2px;
+      }
       .day {
         align-self: center;
         margin: 6px 0 2px;
@@ -60,6 +64,12 @@ export class ChatThread extends LitElement {
   private wasAtBottom = true;
   private lastId?: string;
 
+  connectedCallback() {
+    super.connectedCallback();
+    // Lets the keyboard scroll it; not every browser makes scrollable areas focusable.
+    if (!this.hasAttribute('tabindex')) this.tabIndex = 0;
+  }
+
   willUpdate(changed: PropertyValues<this>) {
     this.internals.role = 'log';
     this.internals.ariaLive = 'polite';
@@ -81,7 +91,7 @@ export class ChatThread extends LitElement {
         this.messages,
         (m) => m.id,
         (m, i) => html`${this.dayDividers && (i === 0 || !sameDay(this.messages[i - 1].ts, m.ts))
-            ? html`<div class="day" role="separator">${formatDay(m.ts)}</div>`
+            ? html`<div class="day">${formatDay(m.ts)}</div>`
             : nothing}<chat-message
           .author=${m.author}
           .text=${m.text}

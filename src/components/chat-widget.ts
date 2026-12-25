@@ -80,6 +80,7 @@ export class ChatWidget extends LitElement {
       .chat {
         display: grid;
         grid-template-rows: minmax(0, 1fr) auto auto;
+        grid-template-columns: minmax(0, 1fr);
       }
       .typing {
         background: var(--_bg);
@@ -97,6 +98,21 @@ export class ChatWidget extends LitElement {
           --chat-panel-width: auto;
           --chat-panel-height: calc(
             100dvh - 110px - env(safe-area-inset-bottom, 0px) - env(safe-area-inset-top, 0px)
+          );
+        }
+      }
+      /* Little height (400% zoom, landscape phones): the panel takes all of it. */
+      @media (max-height: 480px) {
+        :host {
+          --_inset: 8px;
+        }
+        chat-launcher[open] {
+          display: none;
+        }
+        chat-panel {
+          bottom: calc(var(--_inset) + env(safe-area-inset-bottom, 0px));
+          --chat-panel-height: calc(
+            100dvh - 2 * var(--_inset) - env(safe-area-inset-bottom, 0px) - env(safe-area-inset-top, 0px)
           );
         }
       }
@@ -149,6 +165,8 @@ export class ChatWidget extends LitElement {
   @state() private registering = false;
   @state() private registerError = '';
   @state() private unread = 0;
+  /** Tells screen readers about messages that arrive while the panel is closed. */
+  @state() private announcement = '';
 
   @query('chat-launcher') private launcher!: ChatLauncher;
   @query('chat-thread') private thread?: ChatThread;
@@ -157,8 +175,7 @@ export class ChatWidget extends LitElement {
     super();
     this.addEventListener('keydown', (e) => {
       if (e.key === 'Escape' && this.open) {
-        this.setOpen(false);
-        this.launcher.focus();
+        this.minimize();
       }
     });
   }
@@ -172,7 +189,10 @@ export class ChatWidget extends LitElement {
     if (this.skipRegistration && !this.user) {
       this.user = { id: uid(), name: 'You', email: '', phone: '' };
     }
-    if (changed.has('open') && this.open) this.unread = 0;
+    if (changed.has('open') && this.open) {
+      this.unread = 0;
+      this.announcement = '';
+    }
   }
 
   render() {
@@ -222,6 +242,7 @@ export class ChatWidget extends LitElement {
             ></chat-register-form>`}
       </chat-panel>
       <chat-launcher part="launcher" ?open=${this.open} .unread=${this.unread} @chat-toggle=${this.onToggle}></chat-launcher>
+      <span class="sr" role="status">${this.announcement}</span>
     `;
   }
 
@@ -238,7 +259,10 @@ export class ChatWidget extends LitElement {
   /** Appends a message, e.g. a reply from an agent. Counts as unread while closed. */
   addMessage(message: ChatMessageData) {
     this.messages = [...this.messages, message];
-    if (!this.open && message.authorId !== this.user?.id) this.unread++;
+    if (this.open || message.authorId === this.user?.id) return;
+    this.unread++;
+    // The count also makes each text different, so repeated ones are announced.
+    this.announcement = `New message from ${message.author}. ${this.unread} unread.`;
   }
 
   /** Patches a message by id, e.g. `{ status: 'sent' }`. */
@@ -268,8 +292,10 @@ export class ChatWidget extends LitElement {
     this.setOpen(e.detail.open);
   }
 
-  private minimize() {
+  private async minimize() {
     this.setOpen(false);
+    // On short screens the launcher is hidden until the panel closes.
+    await this.updateComplete;
     this.launcher.focus();
   }
 

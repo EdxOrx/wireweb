@@ -4,6 +4,9 @@ import { base } from './shared/theme.js';
 import { chatIcon, closeIcon } from './shared/icons.js';
 import './chat-badge.js';
 
+/** Higher counts show as "9+". */
+const MAX_UNREAD = 9;
+
 /**
  * Round floating button that opens and closes the chat. It does not position
  * itself; `chat-widget` pins it to a corner.
@@ -82,16 +85,18 @@ export class ChatLauncher extends LitElement {
   @property({ type: Number }) unread = 0;
 
   render() {
+    // Same text as the badge, so the accessible name includes what is visible.
+    const unread = this.unread > MAX_UNREAD ? `${MAX_UNREAD}+` : this.unread;
     const label = this.open
       ? 'Close chat'
       : this.unread
-        ? `Open chat, ${this.unread} unread ${this.unread === 1 ? 'message' : 'messages'}`
+        ? `Open chat, ${unread} unread ${this.unread === 1 ? 'message' : 'messages'}`
         : 'Open chat';
     return html`
       <button part="button" type="button" aria-label=${label} aria-expanded=${String(this.open)} @click=${this.toggle}>
         <span class="icon chat">${chatIcon}</span>
         <span class="icon close">${closeIcon}</span>
-        <chat-badge aria-hidden="true" .count=${this.open ? 0 : this.unread}></chat-badge>
+        <chat-badge aria-hidden="true" .max=${MAX_UNREAD} .count=${this.open ? 0 : this.unread}></chat-badge>
       </button>
     `;
   }

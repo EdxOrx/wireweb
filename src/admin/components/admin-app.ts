@@ -5,6 +5,8 @@ import { syncBrandColors } from '../../components/shared/brand.js';
 import { InboxController } from '../inbox-controller.js';
 import type { AdminCredentials, AdminTransport } from '../types.js';
 import type { ChatToast } from '../../components/chat-toast.js';
+import type { AdminConversationList } from './admin-conversation-list.js';
+import type { AdminLogin } from './admin-login.js';
 import type { AdminConversationView } from './admin-conversation-view.js';
 import '../../components/chat-toast.js';
 import './admin-login.js';
@@ -86,9 +88,13 @@ export class AdminApp extends LitElement {
   @state() private showThread = false;
 
   @query('chat-toast') private toast?: ChatToast;
+  @query('admin-login') private login?: AdminLogin;
+  @query('admin-conversation-list') private list?: AdminConversationList;
   @query('admin-conversation-view') private view?: AdminConversationView;
 
   private unreadCount = 0;
+  /** Which screen is rendered, to move focus along when it changes. */
+  private screen?: 'login' | 'inbox';
 
   /** Inbox state and actions, e.g. for tests or custom UIs. */
   readonly inbox = new InboxController(this);
@@ -103,6 +109,19 @@ export class AdminApp extends LitElement {
     // Before the transport, which restores the session stored under these keys.
     if (changed.has('storageKey')) this.inbox.storageKey = this.storageKey;
     if (changed.has('transport')) this.inbox.setTransport(this.transport);
+
+    const screen = this.inbox.phase === 'ready' ? 'inbox' : 'login';
+    // Replacing the screen removes the focused element. Only follow up if focus
+    // was in here: restoring a session on page load must not steal it.
+    if (this.screen && screen !== this.screen && this.matches(':focus-within')) void this.focusScreen();
+    this.screen = screen;
+  }
+
+  private async focusScreen() {
+    await this.updateComplete;
+    if (this.screen === 'inbox') return this.list?.focusConversation();
+    await this.login?.updateComplete;
+    this.login?.focus();
   }
 
   updated() {
@@ -133,7 +152,7 @@ export class AdminApp extends LitElement {
     return html`<div
       class="inbox ${this.showThread ? 'show-thread' : ''}"
       @admin-select=${(e: CustomEvent<{ id: string }>) => this.select(e.detail.id)}
-      @admin-back=${() => (this.showThread = false)}
+      @admin-back=${this.back}
       @admin-mark-unread=${this.markUnread}
       @admin-sign-out=${this.signOut}
       @chat-send=${(e: CustomEvent<{ text: string }>) => this.inbox.send(e.detail.text)}
@@ -152,21 +171,34 @@ export class AdminApp extends LitElement {
 
   private async select(id: string) {
     this.showThread = true;
-    await this.inbox.select(id);
+    // Move focus right away: the history can take a while, and on phones the
+    // list with the focused row is already hidden.
+    const loaded = this.inbox.select(id);
     await this.updateComplete;
     // On phones the keyboard would cover the conversation; let the agent read first.
     if (matchMedia('(min-width: 761px)').matches) {
       await this.view?.updateComplete;
       this.view?.focusComposer();
+    } else {
+      await this.view?.focusHeading();
     }
+    await loaded;
   }
 
-  private markUnread() {
+  private async back() {
+    this.showThread = false;
+    await this.updateComplete;
+    await this.list?.focusConversation(this.inbox.activeId ?? '');
+  }
+
+  private async markUnread() {
     const active = this.inbox.active;
     if (!active) return;
     this.inbox.markUnread(active.id);
     this.showThread = false;
     this.toast?.show(`Marked ${active.name.split(' ')[0]}'s chat as unread`);
+    await this.updateComplete;
+    await this.list?.focusConversation(active.id);
   }
 
   private signOut() {

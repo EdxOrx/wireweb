@@ -59,10 +59,12 @@ export class ChatHeader extends LitElement {
       }
       .sub {
         font-size: 12px;
-        opacity: 0.85;
-        white-space: nowrap;
+        line-height: 1.35;
+        /* Up to two lines, then an ellipsis. */
+        display: -webkit-box;
+        -webkit-box-orient: vertical;
+        -webkit-line-clamp: 2;
         overflow: hidden;
-        text-overflow: ellipsis;
       }
       .dot {
         display: inline-block;
@@ -86,13 +88,14 @@ export class ChatHeader extends LitElement {
         display: flex;
         gap: 2px;
         --chat-button-size: 34px;
+        --_focus-ring: var(--_on-accent);
       }
     `,
   ];
 
   @property() heading = '';
   @property() subtitle = '';
-  /** Presence dot before the subtitle. Empty hides it. */
+  /** Presence dot and word ("Online") before the subtitle. Empty hides both. */
   @property() status: PresenceStatus | '' = '';
   /** Letter for the logo mark. Defaults to the first letter of `heading`. */
   @property() mark = '';
@@ -106,9 +109,7 @@ export class ChatHeader extends LitElement {
         ${this.subtitle || this.status
           ? html`<div class="sub">
               ${this.status
-                ? html`<span class="dot ${this.status}" aria-hidden="true"></span><span class="sr"
-                      >${STATUS_TEXT[this.status]}.
-                    </span>`
+                ? html`<span class="dot ${this.status}" aria-hidden="true"></span>${STATUS_TEXT[this.status]}${this.subtitle ? ' · ' : ''}`
                 : nothing}${this.subtitle}
             </div>`
           : nothing}

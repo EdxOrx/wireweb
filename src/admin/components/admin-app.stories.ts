@@ -85,10 +85,44 @@ export const Inbox: Story = {
   },
 };
 
+/** The innermost focused element, looking into shadow roots. */
+const focused = () => {
+  let el = document.activeElement;
+  while (el?.shadowRoot?.activeElement) el = el.shadowRoot.activeElement;
+  return el;
+};
+
+/** Keyboard focus follows every change of view instead of falling back to the page. */
+export const KeepsFocus: Story = {
+  args: { interval: 0 },
+  play: async ({ canvasElement }) => {
+    const app = (await signIn(canvasElement)) as AdminApp;
+    await waitFor(() => expect(focused()?.textContent).toBe('Chats'), { timeout: 3000 });
+
+    const list = app.shadowRoot!.querySelector('admin-conversation-list')!;
+    const row = list.shadowRoot!.querySelector('admin-conversation-item')!.shadowRoot!.querySelector('button')!;
+    row.focus();
+    await userEvent.keyboard('{Enter}');
+    await waitFor(() => expect(focused()?.localName).toBe('textarea'));
+
+    const header = app
+      .shadowRoot!.querySelector('admin-conversation-view')!
+      .shadowRoot!.querySelector('admin-conversation-header')!;
+    header.shadowRoot!.querySelector('.mark')!.shadowRoot!.querySelector('button')!.focus();
+    await userEvent.keyboard('{Enter}');
+    await waitFor(() => expect(focused()).toBe(row));
+
+    list.shadowRoot!.querySelector('chat-button')!.shadowRoot!.querySelector('button')!.focus();
+    await userEvent.keyboard('{Enter}');
+    await waitFor(() => expect(focused()?.localName).toBe('input'));
+  },
+};
+
 export const WrongKey: Story = {
   play: async ({ canvasElement }) => {
     const app = await signIn(canvasElement, 'wrong');
     await waitFor(() => expect(app.inbox.error).toContain("isn't valid"), { timeout: 3000 });
+    await expect(focused()?.localName).toBe('input');
   },
 };
 

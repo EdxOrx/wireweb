@@ -61,7 +61,13 @@ export interface AdminTransport {
   signIn(credentials: AdminCredentials): Promise<AdminSession>;
   /** Reconnects with a stored session. */
   resume(session: AdminSession): Promise<void>;
+  /** The agent signed out: disconnect and forget any credentials kept in the browser. */
   signOut(): void;
+  /**
+   * Disconnects without signing out, when the inbox leaves the page or its
+   * transport is swapped; `resume` may follow. Without it, `signOut` is called.
+   */
+  disconnect?(): void;
   /** Chats started recently, if the provider keeps history of them. */
   recentVisitors(): Promise<VisitorInfo[]>;
   /** History for several channels, oldest first. */

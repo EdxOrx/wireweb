@@ -1,7 +1,7 @@
 import { LitElement, html, css, nothing } from 'lit';
 import { customElement, property } from 'lit/decorators.js';
 import { base } from '../../components/shared/theme.js';
-import { chevronLeftIcon } from '../../components/shared/icons.js';
+import { chevronLeftIcon, unreadIcon } from '../../components/shared/icons.js';
 import '../../components/chat-avatar.js';
 import '../../components/chat-button.js';
 
@@ -35,6 +35,7 @@ export class AdminConversationHeader extends LitElement {
         min-width: 0;
       }
       .name {
+        margin: 0;
         font-weight: 700;
         font-size: 15px;
       }
@@ -64,6 +65,9 @@ export class AdminConversationHeader extends LitElement {
         border-radius: 50%;
         background: var(--_unread);
       }
+      .mark-icon {
+        display: none;
+      }
       @media (max-width: 760px) {
         :host {
           padding-inline: max(16px, env(safe-area-inset-left, 0px)) max(16px, env(safe-area-inset-right, 0px));
@@ -72,6 +76,18 @@ export class AdminConversationHeader extends LitElement {
           display: inline-flex;
           --chat-button-size: 32px;
         }
+        .mark {
+          min-width: 32px;
+          min-height: 32px;
+        }
+        .mark-icon {
+          display: grid;
+        }
+        .mark-icon svg {
+          width: 18px;
+          height: 18px;
+        }
+        .unread-dot,
         .mark-label {
           display: none;
         }
@@ -86,6 +102,11 @@ export class AdminConversationHeader extends LitElement {
   /** Presence; leave undefined when it isn't available. */
   @property({ type: Boolean }) online?: boolean;
 
+  /** Moves focus to the visitor's name, so screen readers start at the top of the conversation. */
+  focusHeading() {
+    this.renderRoot.querySelector<HTMLElement>('.name')?.focus();
+  }
+
   render() {
     const meta = [this.email, this.phone].filter(Boolean).join(' · ');
     return html`
@@ -94,14 +115,14 @@ export class AdminConversationHeader extends LitElement {
       >
       <chat-avatar aria-hidden="true" size="lg" name=${this.name} color=${this.color}></chat-avatar>
       <div class="who">
-        <div class="name">${this.name}</div>
+        <h2 class="name" tabindex="-1">${this.name}</h2>
         ${meta ? html`<div class="meta">${meta}</div>` : nothing}
       </div>
       ${this.online === undefined
         ? nothing
         : html`<span class="pill ${this.online ? '' : 'offline'}">${this.online ? 'Online' : 'Offline'}</span>`}
-      <chat-button variant="outline" label="Mark as unread" @click=${() => this.emit('admin-mark-unread')}>
-        <span class="unread-dot" aria-hidden="true"></span><span class="mark-label">Mark unread</span>
+      <chat-button class="mark" variant="outline" label="Mark unread" @click=${() => this.emit('admin-mark-unread')}>
+        <span class="mark-icon">${unreadIcon}</span><span class="unread-dot" aria-hidden="true"></span><span class="mark-label">Mark unread</span>
       </chat-button>
     `;
   }

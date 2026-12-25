@@ -71,6 +71,14 @@ export class AdminConversationView extends LitElement {
     this.renderRoot.querySelector<HTMLElement>('chat-composer')?.focus();
   }
 
+  /** Moves focus to the visitor's name in the header. */
+  async focusHeading() {
+    await this.updateComplete;
+    const header = this.renderRoot.querySelector('admin-conversation-header');
+    await header?.updateComplete;
+    header?.focusHeading();
+  }
+
   render() {
     const c = this.conversation;
     if (!c) {

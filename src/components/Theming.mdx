@@ -49,9 +49,9 @@ A prop wins over the stylesheet, because the widget writes it as an inline style
 ## Text on the brand color
 
 You usually only need the two brand colors. The text and icon color on top of them
-(launcher icon, header, your own bubbles) is computed in pure CSS with relative colors:
-brands darker than OKLCH lightness 0.62 get white, lighter brands get a deep tint of
-their own hue. If a brand needs something specific, set `on-primary` / `on-primary-dark`.
+(launcher icon, header, your own bubbles) is computed in pure CSS with relative colors,
+and always has at least 4.5:1 contrast: dark brands get white, mid tones near black, and
+light brands a deep tint of their own hue. If a brand needs something specific, set `on-primary` / `on-primary-dark`.
 
 ## Light and dark
 

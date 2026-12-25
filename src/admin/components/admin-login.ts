@@ -97,7 +97,7 @@ export class AdminLogin extends LitElement {
   @property() lede = 'Read and answer chats from your website visitors.';
   /** Error from the last attempt, e.g. a rejected key. */
   @property() error = '';
-  /** Disables the form while signing in. */
+  /** Blocks submitting while signing in. Fields stay enabled so they keep focus. */
   @property({ type: Boolean, reflect: true }) busy = false;
   /** Pre-filled display name. */
   @property() name = '';
@@ -126,7 +126,8 @@ export class AdminLogin extends LitElement {
         ${this.field('name', 'Your name', 'text', 'Shown to visitors on your replies', 'name')}
         ${this.field('key', 'Admin key', 'password', '••••••••', 'current-password')}
         ${this.error ? html`<p class="error" role="alert">${this.error}</p>` : nothing}
-        <chat-button type="submit" ?disabled=${this.busy}>${this.busy ? 'Signing in…' : 'Sign in'}</chat-button>
+        <chat-button type="submit" ?busy=${this.busy}>${this.busy ? 'Signing in…' : 'Sign in'}</chat-button>
+        <span class="sr" role="status">${this.busy ? 'Signing in…' : ''}</span>
         <div class="hint" ?hidden=${!this.hasHint}>
           <slot
             name="hint"
@@ -146,7 +147,6 @@ export class AdminLogin extends LitElement {
       placeholder=${placeholder}
       autocomplete=${autocomplete}
       ?revealable=${type === 'password'}
-      ?disabled=${this.busy}
       required
       .value=${this.values[key]}
       .error=${this.errors[key] ?? ''}

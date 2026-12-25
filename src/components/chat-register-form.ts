@@ -93,7 +93,7 @@ export class ChatRegisterForm extends LitElement {
   @property() heading = 'Hi! Tell us who you are';
   @property() lede = "We'll use these details to reply to you.";
   @property({ attribute: 'submit-label' }) submitLabel = 'Start chatting';
-  /** Disables the form and shows `busy-label` on the button, e.g. while your server starts the chat. */
+  /** Blocks submitting and shows `busy-label` on the button, e.g. while your server starts the chat. */
   @property({ type: Boolean, reflect: true }) busy = false;
   @property({ attribute: 'busy-label' }) busyLabel = 'Starting…';
   /** Error for the whole form, e.g. from your server. */
@@ -140,7 +140,8 @@ export class ChatRegisterForm extends LitElement {
           ></chat-text-field>`,
         )}
         ${this.error ? html`<p class="error" role="alert">${this.error}</p>` : nothing}
-        <chat-button type="submit" ?disabled=${this.busy}>${this.busy ? this.busyLabel : this.submitLabel}</chat-button>
+        <chat-button type="submit" ?busy=${this.busy}>${this.busy ? this.busyLabel : this.submitLabel}</chat-button>
+        <span class="sr" role="status">${this.busy ? this.busyLabel : ''}</span>
         ${this.hint ? html`<p class="hint">${this.hint}</p>` : nothing}
       </form>
     `;

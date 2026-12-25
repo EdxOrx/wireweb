@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/web-components-vite';
 import { html } from 'lit';
+import { expect } from 'storybook/test';
 import { chevronDownIcon } from './shared/icons.js';
 import type { PresenceStatus } from './shared/types.js';
 import './chat-header.js';
@@ -29,7 +30,14 @@ type Story = StoryObj<Args>;
 
 export const Default: Story = {};
 
-export const Away: Story = { args: { status: 'away', subtitle: 'Replies may take a few hours' } };
+/** The status is written out, so it doesn't depend on the color of the dot. */
+export const Away: Story = {
+  args: { status: 'away', subtitle: 'Replies may take a few hours' },
+  play: async ({ canvasElement }) => {
+    const sub = canvasElement.querySelector('chat-header')!.shadowRoot!.querySelector<HTMLElement>('.sub')!;
+    await expect(sub.innerText.trim()).toBe('Away · Replies may take a few hours');
+  },
+};
 
 export const Offline: Story = { args: { status: 'offline', subtitle: 'Leave a message and we will email you' } };
 

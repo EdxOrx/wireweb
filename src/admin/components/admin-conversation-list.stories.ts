@@ -69,6 +69,10 @@ export const Search: Story = {
     await userEvent.type(search, 'csv');
     await waitFor(() => expect(items()).toHaveLength(1));
     await expect(items()[0].name).toBe('Tom Becker');
+    const status = canvasElement.querySelector('admin-conversation-list')!.shadowRoot!.querySelector('.sr[role="status"]')!;
+    await expect(status.textContent).toBe('1 chat matches your search.');
+    await userEvent.type(search, 'zzz');
+    await waitFor(() => expect(status.textContent).toBe('No chats match your search.'));
   },
 };
 

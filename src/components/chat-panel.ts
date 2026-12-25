@@ -20,6 +20,7 @@ export class ChatPanel extends LitElement {
       :host {
         display: grid;
         grid-template-rows: auto minmax(0, 1fr);
+        grid-template-columns: minmax(0, 1fr);
         width: var(--chat-panel-width, 370px);
         height: var(--chat-panel-height, min(580px, calc(100dvh - 120px)));
         overflow: hidden;

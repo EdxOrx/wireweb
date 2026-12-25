@@ -9,6 +9,7 @@ import '../../components/chat-avatar.js';
 import '../../components/chat-button.js';
 import '../../components/chat-tabs.js';
 import '../../components/chat-text-field.js';
+import type { AdminConversationItem } from './admin-conversation-item.js';
 import './admin-conversation-item.js';
 
 type Filter = 'all' | 'unread';
@@ -59,7 +60,7 @@ export class AdminConversationList extends LitElement {
       .title {
         align-items: baseline;
       }
-      h2 {
+      h1 {
         margin: 0;
         font-family: var(--_font-display);
         font-size: 22px;
@@ -105,6 +106,15 @@ export class AdminConversationList extends LitElement {
   @state() private filter: Filter = 'all';
   @state() private query = '';
 
+  /** Moves focus to a conversation, or to the heading if it isn't in the list. */
+  async focusConversation(id = '') {
+    await this.updateComplete;
+    const items = [...this.renderRoot.querySelectorAll<AdminConversationItem>('admin-conversation-item')];
+    const item = items.find((i) => i.conversationId === id);
+    await item?.updateComplete;
+    (item ?? this.renderRoot.querySelector<HTMLElement>('h1'))?.focus();
+  }
+
   render() {
     const unread = this.conversations.filter((c) => c.unread).length;
     const q = this.query.trim().toLowerCase();
@@ -128,7 +138,7 @@ export class AdminConversationList extends LitElement {
           <chat-button variant="outline" @click=${() => this.emit('admin-sign-out')}>${signOutIcon} Sign out</chat-button>
         </div>
         <div class="title">
-          <h2>Chats</h2>
+          <h1 tabindex="-1">Chats</h1>
           <span class="count ${unread ? '' : 'none'}">${unread ? `${unread} unread` : 'All caught up'}</span>
           ${this.connection && this.connection !== 'connected'
             ? html`<span class="connection" role="status">Reconnecting…</span>`
@@ -152,6 +162,7 @@ export class AdminConversationList extends LitElement {
           @chat-tab-change=${(e: CustomEvent<{ value: Filter }>) => (this.filter = e.detail.value)}
         ></chat-tabs>
       </div>
+      <span class="sr" role="status">${this.resultText(q, visible.length)}</span>
       <ul aria-label="Conversations">
         ${visible.length
           ? repeat(
@@ -159,6 +170,7 @@ export class AdminConversationList extends LitElement {
               (c) => c.id,
               (c) => html`<li>
                 <admin-conversation-item
+                  .conversationId=${c.id}
                   name=${c.name}
                   color=${c.color}
                   .preview=${this.preview(c)}
@@ -179,6 +191,13 @@ export class AdminConversationList extends LitElement {
     const last = c.messages.at(-1);
     if (!last) return c.email || 'New chat';
     return (last.authorId === this.meId ? 'You: ' : '') + last.text;
+  }
+
+  /** Search and filter results for screen readers. Empty while showing everything. */
+  private resultText(q: string, count: number) {
+    if (!count) return this.emptyText(q);
+    if (!q) return '';
+    return count === 1 ? '1 chat matches your search.' : `${count} chats match your search.`;
   }
 
   private emptyText(q: string) {

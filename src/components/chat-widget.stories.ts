@@ -128,6 +128,35 @@ export const Closed: Story = {
   args: { open: false, user: demoUser, messages: demoMessages },
 };
 
+/** Messages that arrive while the panel is closed are announced to screen readers. */
+export const AnnouncesWhileClosed: Story = {
+  args: { ...Closed.args },
+  play: async ({ canvasElement }) => {
+    const widget = canvasElement.querySelector('chat-widget')!;
+    const status = widget.shadowRoot!.querySelector('[role="status"]')!;
+    await expect(status.textContent).toBe('');
+    widget.addMessage({ id: 'n1', authorId: 'agent-1', author: 'Ana Torres', text: 'Hi', ts: Date.now() });
+    await waitFor(() => expect(status.textContent).toBe('New message from Ana Torres. 1 unread.'));
+    widget.show();
+    await waitFor(() => expect(status.textContent).toBe(''));
+  },
+};
+
+/** The focus ring of the header buttons contrasts with the brand-colored header. */
+export const HeaderFocusRing: Story = {
+  args: { ...Conversation.args },
+  play: async ({ canvasElement }) => {
+    const header = canvasElement.querySelector('chat-widget')!.shadowRoot!.querySelector('chat-header')!;
+    const button = header.querySelector('chat-button')!.shadowRoot!.querySelector('button')!;
+    await userEvent.tab();
+    button.focus();
+    const ring = getComputedStyle(button);
+    await expect(ring.outlineStyle).toBe('solid');
+    await expect(ring.outlineColor).toBe(getComputedStyle(header).color);
+    await expect(ring.outlineColor).not.toBe(getComputedStyle(header).backgroundColor);
+  },
+};
+
 export const RightSide: Story = {
   args: { position: 'right', user: demoUser, messages: demoMessages },
 };

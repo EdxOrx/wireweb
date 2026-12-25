@@ -87,12 +87,19 @@ export class AdminConversationItem extends LitElement {
         color: var(--_ink);
       }
       .typing {
-        color: var(--_accent);
+        color: var(--_accent-ink);
         font-style: italic;
+      }
+      /* The softer colors don't have enough contrast on the selected row. */
+      :host([active]) .time,
+      :host([active]) .preview {
+        color: var(--_ink);
       }
     `,
   ];
 
+  /** Id of the conversation, to find its row in the list. */
+  @property({ attribute: false }) conversationId = '';
   @property() name = '';
   @property() preview = '';
   /** Epoch ms of the last activity. */

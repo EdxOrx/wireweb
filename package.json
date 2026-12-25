@@ -11,6 +11,26 @@
     "./admin": {
       "types": "./lib/admin/index.d.ts",
       "default": "./lib/admin/index.js"
+    },
+    "./supabase": {
+      "types": "./lib/integrations/supabase/index.d.ts",
+      "default": "./lib/integrations/supabase/index.js"
+    },
+    "./pubnub": {
+      "types": "./lib/integrations/pubnub/index.d.ts",
+      "default": "./lib/integrations/pubnub/index.js"
+    },
+    "./pubnub/server": {
+      "types": "./lib/integrations/pubnub/server/index.d.ts",
+      "default": "./lib/integrations/pubnub/server/index.js"
+    },
+    "./captcha": {
+      "types": "./lib/integrations/captcha/index.d.ts",
+      "default": "./lib/integrations/captcha/index.js"
+    },
+    "./gemini": {
+      "types": "./lib/integrations/gemini/index.d.ts",
+      "default": "./lib/integrations/gemini/index.js"
     }
   },
   "files": [
@@ -28,15 +48,29 @@
   "dependencies": {
     "lit": "^3.3.3"
   },
+  "peerDependencies": {
+    "@supabase/supabase-js": "^2.100.0",
+    "pubnub": ">=9"
+  },
+  "peerDependenciesMeta": {
+    "@supabase/supabase-js": {
+      "optional": true
+    },
+    "pubnub": {
+      "optional": true
+    }
+  },
   "devDependencies": {
     "@chromatic-com/storybook": "latest",
     "@storybook/addon-a11y": "^10.6.1",
     "@storybook/addon-docs": "^10.6.1",
     "@storybook/addon-vitest": "^10.6.1",
     "@storybook/web-components-vite": "^10.6.1",
+    "@supabase/supabase-js": "2.120.1",
     "@vitest/browser-playwright": "latest",
     "@vitest/coverage-v8": "latest",
     "playwright": "latest",
+    "pubnub": "13.0.3",
     "storybook": "^10.6.1",
     "typescript": "5",
     "vitest": "latest"

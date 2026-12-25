@@ -59,7 +59,7 @@ export class ChatTextField extends LitElement {
         width: 100%;
         padding: 10px 12px;
         background: var(--_bg);
-        border: 1px solid var(--_line);
+        border: 1px solid var(--_control-line);
         border-radius: var(--_radius);
         transition:
           border-color 0.15s,
@@ -67,11 +67,12 @@ export class ChatTextField extends LitElement {
       }
       input::placeholder {
         color: var(--_ink-soft);
-        opacity: 0.8;
+        opacity: 1;
       }
       input:focus {
-        border-color: var(--_accent);
-        outline: none;
+        border-color: var(--_accent-ink);
+        /* Invisible, except in forced-colors mode, which drops box-shadow. */
+        outline: 2px solid transparent;
         box-shadow: 0 0 0 3px var(--_accent-ring);
       }
       input[aria-invalid='true'] {

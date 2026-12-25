@@ -1,6 +1,6 @@
 import { LitElement, html, css } from 'lit';
 import { customElement, property } from 'lit/decorators.js';
-import { base } from './shared/theme.js';
+import { base, readableOn } from './shared/theme.js';
 import { initials } from './shared/utils.js';
 
 /** Round avatar showing up to two initials of `name`. */
@@ -33,7 +33,7 @@ export class ChatAvatar extends LitElement {
       }
       :host([colored]) {
         background: var(--_avatar-bg);
-        color: oklch(from var(--_avatar-bg) clamp(0.2, (0.62 - l) * 1000, 1) 0 h);
+        color: ${readableOn('var(--_avatar-bg)')};
       }
     `,
   ];

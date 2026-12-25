@@ -25,9 +25,10 @@ in-memory implementation you can copy as a starting point.
 | --- | --- | --- |
 | `signIn({ name, key })` | The agent submits the sign-in form | Authenticate, connect, return a JSON-safe session (e.g. `{ token, expiresAt }`) |
 | `resume(session)` | Page reload with a stored session | Reconnect with it; throw if it's no longer valid |
-| `signOut()` | Sign out | Disconnect and stop emitting events |
-| `recentVisitors()` | After connecting | Chats started recently (`[]` if you don't keep them) |
-| `history(channels, perChannel)` | After connecting, and when a chat is opened | Past messages, oldest first |
+| `signOut()` | Sign out | Disconnect, stop emitting events and forget stored credentials |
+| `disconnect()` | The inbox leaves the page, or its transport is swapped | Optional: disconnect but stay signed in, so `resume` works. Without it, `signOut()` is called |
+| `recentVisitors()` | After connecting and reconnecting | Chats started recently (`[]` if you don't keep them) |
+| `history(channels, perChannel)` | After connecting and reconnecting, when a chat starts, and when one is opened | Past messages, oldest first |
 | `watch(channels)` | For every known conversation | Start receiving its live events |
 | `send(channel, { id, text, author })` | The agent replies | Deliver it; resolve with the stored message |
 | `setTyping(channel, typing)` | The agent types or stops | Optional: forward to the visitor |
@@ -41,12 +42,12 @@ Emit these through `on(type, listener)`:
 
 | Event | Payload |
 | --- | --- |
-| `visitor` | A new chat started: `{ visitorId, channel, name, email, phone, startedAt }` |
+| `visitor` | A new chat started, or a visitor changed their details (same `channel`): `{ visitorId, channel, name, email, phone, startedAt }` |
 | `message` | A message arrived (including echoes of the agent's own, matched by `id`) |
 | `typing` | `{ channel, typing }`: the visitor is typing |
 | `seen` | `{ channel, seq }`: the visitor read everything up to `seq` |
 | `presence` | `{ channel, online }`: the visitor came online or left |
-| `connection` | `{ state: 'connected' \| 'reconnecting' \| 'denied' }`; `denied` signs the agent out |
+| `connection` | `{ state: 'connected' \| 'reconnecting' \| 'denied' }`; `connected` reloads what was missed, `denied` signs the agent out |
 
 A **channel** is whatever identifies one visitor session on your side: a room id,
 a conversation id, a topic. Sessions from the same email are grouped into one

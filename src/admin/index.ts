@@ -6,4 +6,5 @@ export * from './components/admin-conversation-header.js';
 export * from './components/admin-conversation-view.js';
 export * from './inbox-controller.js';
 export * from './transports/mock.js';
+export * from './transports/emitter.js';
 export type * from './types.js';

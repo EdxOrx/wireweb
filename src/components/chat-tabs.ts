@@ -46,9 +46,10 @@ export class ChatTabs extends LitElement {
         box-shadow: 0 1px 2px var(--_shadow-color-near);
       }
       .count {
+        /* Also separates it from the label in the accessible name: "Unread 4". */
+        display: inline-block;
         margin-left: 4px;
         font-variant-numeric: tabular-nums;
-        opacity: 0.75;
       }
     `,
   ];

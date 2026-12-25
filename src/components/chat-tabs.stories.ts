@@ -32,6 +32,7 @@ type Story = StoryObj<Args>;
 export const Default: Story = {
   play: async ({ canvasElement, args }) => {
     const tabs = canvasElement.querySelector('chat-tabs')!.shadowRoot!.querySelectorAll('button');
+    await expect(tabs[1]).toHaveAccessibleName('Unread 3');
     await userEvent.click(tabs[1]);
     await expect(args.onChange).toHaveBeenCalledOnce();
     await expect(tabs[1].getAttribute('aria-selected')).toBe('true');

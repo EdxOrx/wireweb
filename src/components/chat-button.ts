@@ -43,13 +43,14 @@ export class ChatButton extends LitElement {
           background-color 0.15s,
           opacity 0.15s;
       }
-      button:hover:not(:disabled) {
+      button:hover:not(:disabled, [aria-disabled]) {
         filter: brightness(1.07);
       }
       button:active:not(:disabled) {
         filter: brightness(0.95);
       }
-      button:disabled {
+      button:disabled,
+      :host([busy]) button {
         opacity: 0.45;
         cursor: not-allowed;
       }
@@ -89,12 +90,19 @@ export class ChatButton extends LitElement {
         height: 18px;
         flex: none;
       }
+      @media (prefers-reduced-motion: reduce) {
+        button {
+          transition: none;
+        }
+      }
     `,
   ];
 
   @property({ reflect: true }) variant: 'primary' | 'ghost' | 'outline' = 'primary';
   @property({ type: Boolean, reflect: true }) square = false;
   @property({ type: Boolean, reflect: true }) disabled = false;
+  /** Ignores clicks like `disabled`, but keeps keyboard focus: for actions in progress. */
+  @property({ type: Boolean, reflect: true }) busy = false;
   @property() type: 'button' | 'submit' = 'button';
   /** Accessible name and tooltip. Required for icon-only buttons. */
   @property() label = '';
@@ -106,6 +114,7 @@ export class ChatButton extends LitElement {
       part="button"
       type="button"
       ?disabled=${this.disabled}
+      aria-disabled=${this.busy ? 'true' : nothing}
       aria-label=${this.label || nothing}
       title=${this.label || nothing}
       @click=${this.onClick}
@@ -115,7 +124,7 @@ export class ChatButton extends LitElement {
   }
 
   private onClick(e: MouseEvent) {
-    if (this.disabled) {
+    if (this.disabled || this.busy) {
       e.stopPropagation();
       return;
     }
