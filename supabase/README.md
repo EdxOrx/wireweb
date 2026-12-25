@@ -93,16 +93,9 @@ Look at the function's **Invocations** and **Logs**:
 | No calls | The webhook's table, event and function |
 | `401` | `x-chat-push-secret` matches `CHAT_PUSH_SECRET` exactly, and the auth header is there |
 | `500`, `CHAT_PUSH_SECRET is not set` | The secret's name |
-| `500`, `Could not load …` | The function can't read the tables. Run the SQL below |
+| `500`, `Could not load …` | The function can't read the tables. The whole SQL file from step 1 ran without errors |
 | `200`, `no devices` | Reopen the app signed in as an admin, with notifications allowed |
 | `200`, `ok` | Look for `Expo rejected a push` in the logs, and check the phone's notification settings |
-
-Projects set up with an older version of the SQL file may be missing these permissions. Running this again does no harm:
-
-```sql
-grant select on public.chat_admins, public.chat_conversations, public.chat_messages to service_role;
-grant select, delete on public.chat_push_tokens to service_role;
-```
 
 ## Add another admin
 
@@ -111,6 +104,7 @@ Create their user in **Authentication → Users**, then run the `chat_admins` SQ
 ## Good to know
 
 - **Limits:** a visitor can start 5 conversations a day, and send 20 messages a minute in each one.
+- **Online dot:** the phone app shows a green dot while the visitor has your website open. The web inbox doesn't show it with Supabase.
 - **Spam:** anyone on your site can start a chat. If bots become a problem, [add a captcha](../docs/captcha.md).
 - **Changing details:** visitors can't change their name, email or phone after starting a chat. The form tells them it couldn't be saved.
 - **Missed messages:** if the phone loses its connection, a screen that stays open doesn't load what it missed. Leave the chat and open it again.

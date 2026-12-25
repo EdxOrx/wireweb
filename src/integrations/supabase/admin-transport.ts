@@ -24,8 +24,8 @@ import {
  *                       every new conversation and message
  *   chat_mark_read      opening a chat marks it read, shared with the mobile app's unread counts
  *
- * Typing, "seen" receipts and online status aren't part of the Supabase setup,
- * so the inbox doesn't show them.
+ * Typing and "seen" receipts aren't part of the Supabase setup, and online status
+ * is only in the phone app, so the inbox doesn't show them.
  *
  *   app.transport = new SupabaseAdminTransport({ url, key, adminEmail, captcha });
  */

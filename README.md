@@ -15,7 +15,8 @@ A live chat for your website, with an inbox for answering visitors from the brow
 |---|---|---|
 | Needs code on your server | No | Yes, two small endpoints |
 | Bot that answers for you | Not included | Included, with Google Gemini |
-| Shows typing, "seen" and who is online | No | Yes |
+| Shows typing and "seen" | No | Yes, in the web inbox |
+| Shows who is online | In the phone app | In the phone app and the web inbox |
 | You sign in with | Email and password | One admin key |
 | More than one admin | Yes, each with their own login | They share the admin key |
 

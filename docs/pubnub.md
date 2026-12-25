@@ -11,7 +11,7 @@ Your website needs a server, or serverless functions, for this. If it doesn't ha
 |---|---|
 | **Access Manager** | Required. Keeps each visitor in their own chat |
 | **Message Persistence** | Chat history |
-| **Presence** | Shows which visitors are online |
+| **Presence** | Shows which visitors are online, in the phone app and the web inbox |
 | **App Context** | Saves the phones to notify |
 | **Stream Controller**, with **Wildcard Subscribe** | Push notifications |
 

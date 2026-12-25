@@ -367,3 +367,31 @@ create policy "Chat participants receive their broadcasts" on realtime.messages
       )
     )
   );
+
+-- Who is online: the visitor's browser announces itself on its conversation's own channel,
+-- and admins watch it
+create policy "Chat participants join the presence channel" on realtime.messages
+  for select to authenticated
+  using (
+    realtime.messages.extension in ('broadcast', 'presence')
+    and realtime.topic() like 'chat:presence:%'
+    and (
+      (select public.chat_is_admin())
+      or exists (
+        select 1 from public.chat_conversations c
+        where c.visitor_id = (select auth.uid())
+          and realtime.topic() = 'chat:presence:' || c.id
+      )
+    )
+  );
+
+create policy "Visitors announce that they are online" on realtime.messages
+  for insert to authenticated
+  with check (
+    realtime.messages.extension = 'presence'
+    and exists (
+      select 1 from public.chat_conversations c
+      where c.visitor_id = (select auth.uid())
+        and realtime.topic() = 'chat:presence:' || c.id
+    )
+  );

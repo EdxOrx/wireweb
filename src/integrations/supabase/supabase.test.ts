@@ -14,11 +14,23 @@ const fake = vi.hoisted(() => ({
   answer: (_query: any): any => ({ data: [] }),
   isAdmin: true,
   userId: 'u1' as string | undefined,
+  channels: [] as { topic: string; status?: (status: string, err?: Error) => void; tracked: unknown[]; removed: boolean }[],
 }));
 
 vi.mock('@supabase/supabase-js', () => ({
   createClient: () => {
-    const channel: any = { on: () => channel, subscribe: () => channel };
+    const createChannel = (topic: string) => {
+      const channel: any = {
+        topic,
+        tracked: [],
+        removed: false,
+        on: () => channel,
+        subscribe: (status: any) => ((channel.status = status), channel),
+        track: async (payload: unknown) => channel.tracked.push(payload),
+      };
+      fake.channels.push(channel);
+      return channel;
+    };
     return {
       auth: {
         getSession: async () => ({ data: { session: fake.userId ? { user: { id: fake.userId } } : null }, error: null }),
@@ -26,8 +38,8 @@ vi.mock('@supabase/supabase-js', () => ({
         signOut: async () => ({}),
       },
       realtime: { setAuth: async () => {} },
-      channel: () => channel,
-      removeChannel: async () => {},
+      channel: createChannel,
+      removeChannel: async (channel: any) => void (channel.removed = true),
       rpc: async () => ({ data: fake.isAdmin, error: null }),
       from: (table: string) => {
         const query: Query = { table, calls: {} };
@@ -51,7 +63,7 @@ const row = (n: number, conversation: number, created_at = '2026-01-01T00:00:00.
 const answerWith = (answer: (query: Query) => Result) => void (fake.answer = answer);
 
 beforeEach(() => {
-  Object.assign(fake, { queries: [], answer: () => ({ data: [] }), isAdmin: true, userId: 'u1' });
+  Object.assign(fake, { channels: [], queries: [], answer: () => ({ data: [] }), isAdmin: true, userId: 'u1' });
   const items = new Map<string, string>();
   vi.stubGlobal('localStorage', {
     getItem: (k: string) => items.get(k) ?? null,
@@ -154,4 +166,25 @@ test('the widget registers and sends, and reports details that were not saved', 
   await vi.waitFor(() => expect(widget.messages[0].status).toBe('sent'));
   detach();
   expect(widget.registerHandler).toBeUndefined();
+});
+
+test('a visitor shows as online on their own channel, and stops trying without the SQL rule', async () => {
+  vi.spyOn(console, 'warn').mockImplementation(() => {});
+  localStorage.setItem('supabase-chat-session', JSON.stringify({ conversationId: id(1), userId: 'u1', name: 'V', email: '', phone: '' }));
+  const widget = Object.assign(new EventTarget(), { messages: [], user: null }) as unknown as ChatWidget;
+  const detach = new SupabaseVisitorConnection({ url: 'https://x.test', key: 'k' }).attach(widget);
+  await vi.waitFor(() => expect(fake.channels).toHaveLength(2));
+  const [messages, presence] = fake.channels as [(typeof fake.channels)[0], (typeof fake.channels)[0]];
+  expect(presence.topic).toBe(`chat:presence:${id(1)}`);
+
+  // Again after a reconnection
+  presence.status!('SUBSCRIBED');
+  presence.status!('SUBSCRIBED');
+  expect(presence.tracked).toHaveLength(2);
+
+  presence.status!('CHANNEL_ERROR', new Error('You do not have permissions to read from this Channel topic'));
+  await vi.waitFor(() => expect(presence.removed).toBe(true));
+  expect(messages.removed).toBe(false);
+  detach();
+  await vi.waitFor(() => expect(messages.removed).toBe(true));
 });

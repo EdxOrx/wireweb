@@ -9,6 +9,8 @@ import { lazyClient, MESSAGE_COLUMNS, parseTimestamp, type MessageRow, type Supa
  *    `captcha` is set) and creates their row in chat_conversations;
  *  - messages are rows in chat_messages, which the database broadcasts to the
  *    private channel chat:conversation:<id>;
+ *  - while the page is open, the visitor shows as online to the phone app,
+ *    through presence on the private channel chat:presence:<id>;
  *  - "Change your details" updates that row, which needs an UPDATE policy
  *    letting visitors change name, email and phone on their own conversation.
  *    Without it, the form tells them the details couldn't be saved.
@@ -89,6 +91,7 @@ class SharedClient {
 class AttachedChat {
   private session: ChatSession | null = null;
   private channel: RealtimeChannel | null = null;
+  private presence: RealtimeChannel | null = null;
   private attached = true;
   private readonly storageKey: string;
 
@@ -168,14 +171,36 @@ class AttachedChat {
         if (status === 'SUBSCRIBED' && isCurrent()) void connectWithRetry(loadHistory, isCurrent);
       });
 
+    this.announcePresence(supabase, next);
+
     // Don't wait for the join, which can take a while. If this fails, the chat still works.
     await connectWithRetry(loadHistory, isCurrent);
   }
 
+  /** On a channel of its own, so a project without the SQL rule for it still gets its messages. */
+  private announcePresence(supabase: SupabaseClient, session: ChatSession) {
+    const presence = supabase.channel(`chat:presence:${session.conversationId}`, {
+      config: { private: true, presence: { enabled: true } },
+    });
+    this.presence = presence;
+    presence.subscribe((status, err) => {
+      if (this.presence !== presence) return;
+      // Presence is lost with the connection: announce it after every (re)join.
+      if (status === 'SUBSCRIBED') void presence.track({ online: true });
+      else if (status === 'CHANNEL_ERROR' && /permission/i.test(err?.message ?? '')) {
+        console.warn("The visitor won't show as online: the project is missing the presence rules (see supabase/README.md).");
+        this.presence = null;
+        this.client.leave(presence);
+      }
+    });
+  }
+
   private disconnect() {
-    const { channel } = this;
+    const { channel, presence } = this;
     this.channel = null;
+    this.presence = null;
     if (channel) this.client.leave(channel);
+    if (presence) this.client.leave(presence);
   }
 
   private reset() {
