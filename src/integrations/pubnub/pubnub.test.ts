@@ -139,6 +139,8 @@ test('the admin token needs the key, and lasts a day by default', async () => {
   const res = await get({ authorization: 'Bearer secret' });
   expect(res.headers.get('access-control-allow-origin')).toBe('https://admin.test');
   expect(await res.json()).toMatchObject({ token: 'token', ttlMinutes: 1440 });
+  // Its own metadata, for the phone app's push tokens, and nobody else's.
+  expect(fake.grants.at(-1).resources).toEqual({ uuids: { admin: { get: true, update: true } } });
 });
 
 test('allowRequest limits every endpoint', async () => {

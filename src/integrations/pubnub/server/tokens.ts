@@ -122,8 +122,12 @@ export function createAdminTokenHandler(options: AdminTokenOptions): Handler {
         ttl: ttlMinutes,
         authorized_uuid: ADMIN_ID,
         patterns: { channels: { [CHAT_CHANNEL_PATTERN]: access } },
-        // The pattern already covers the default one.
-        ...(!new RegExp(CHAT_CHANNEL_PATTERN).test(requestsChannel) && { resources: { channels: { [requestsChannel]: access } } }),
+        resources: {
+          // The phone app keeps its push tokens in the admin's own metadata.
+          uuids: { [ADMIN_ID]: { get: true, update: true } },
+          // The pattern already covers the default one.
+          ...(!new RegExp(CHAT_CHANNEL_PATTERN).test(requestsChannel) && { channels: { [requestsChannel]: access } }),
+        },
       });
       return json({ token, publishKey: options.publishKey, subscribeKey: options.subscribeKey, ttlMinutes }, 200, cors);
     } catch (err) {

@@ -54,6 +54,14 @@ function loadTurnstile() {
   return scriptPromise;
 }
 
+/** Codes: https://developers.cloudflare.com/turnstile/troubleshooting/client-side-errors/error-codes/ */
+function describeError(code?: string) {
+  if (String(code) === '110200') {
+    return `The captcha isn't allowed on ${location.hostname}. Add it to the widget's hostnames in Cloudflare. (110200)`;
+  }
+  return `The captcha check failed. Please try again.${code ? ` (${code})` : ''}`;
+}
+
 /** The focused element, looking into shadow roots. */
 function deepActiveElement() {
   let el = document.activeElement;
@@ -140,6 +148,7 @@ export class TurnstileCaptcha implements CaptchaProvider {
   constructor(private options: TurnstileOptions) {}
 
   async getToken(): Promise<string> {
+    if (!this.options.siteKey) throw new Error('The captcha has no site key.');
     const turnstile = await loadTurnstile();
     const overlay = this.options.container ? undefined : this.getOverlay();
     const container = this.options.container ?? overlay!.container;
@@ -170,9 +179,9 @@ export class TurnstileCaptcha implements CaptchaProvider {
           finish();
           resolve(token);
         },
-        'error-callback': () => {
+        'error-callback': (code?: string) => {
           finish();
-          reject(new Error('The captcha check failed. Please try again.'));
+          reject(new Error(describeError(code)));
           return true;
         },
         'timeout-callback': () => {
