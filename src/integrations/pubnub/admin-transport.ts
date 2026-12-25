@@ -5,9 +5,10 @@ import {
   ADMIN_ID,
   isAccessDenied,
   isConnected,
-  isStarted,
   isSubscriptionLost,
-  isText,
+  isVisitorChannel,
+  readStarted,
+  readText,
   RECONNECT_DELAY_MS,
   REQUESTS_CHANNEL,
   type StartedPayload,
@@ -35,6 +36,19 @@ export interface PubNubAdminOptions {
 }
 
 const PRESENCE_SETTLE_MS = 2000;
+/** Most channels per history request, and messages per channel when asking for several. */
+const MAX_HISTORY_CHANNELS = 500;
+const MAX_BATCH_HISTORY = 25;
+
+/** Message Persistence is off on the keyset: a valid setup, where only live chats show up. */
+const isPersistenceOff = (err: unknown) => {
+  const { message, status } = err as { message?: string; status?: { errorData?: unknown } };
+  try {
+    return /(storage|persistence|history).*not enabled/i.test(`${message} ${JSON.stringify(status?.errorData)}`);
+  } catch {
+    return false;
+  }
+};
 
 interface PubNubSession extends AdminSession {
   token: string;
@@ -127,10 +141,13 @@ export class PubNubAdminTransport implements AdminTransport {
     pubnub.setToken(token);
     pubnub.addListener({
       message: (e) => {
+        // Visitors can publish anything here, so malformed or forged messages are skipped.
         if (e.channel === this.requestsChannel) {
-          if (isStarted(e.message)) this.emit('visitor', toVisitor(e.message, e.timetoken));
-        } else if (isText(e.message)) {
-          this.emit('message', toWire(e.channel, e.message, e.timetoken));
+          const started = readStarted(e.message, e.publisher);
+          if (started) this.emit('visitor', toVisitor(started, e.timetoken));
+        } else {
+          const text = readText(e.message, e.publisher);
+          if (text) this.emit('message', toWire(e.channel, text, e.timetoken));
         }
       },
       signal: (e) => {
@@ -171,41 +188,41 @@ export class PubNubAdminTransport implements AdminTransport {
   }
 
   async recentVisitors(): Promise<VisitorInfo[]> {
-    // Needs Message Persistence on the keyset; without it only live chats show up.
-    try {
-      const res = await this.client.fetchMessages({ channels: [this.requestsChannel], count: 100 });
-      return (res.channels[this.requestsChannel] ?? [])
-        .filter((item) => isStarted(item.message))
-        .map((item) => toVisitor(item.message as unknown as StartedPayload, item.timetoken));
-    } catch {
-      return [];
-    }
+    const stored = await this.fetchStored([this.requestsChannel], 100);
+    return (stored[this.requestsChannel] ?? []).flatMap((item) => {
+      const started = readStarted(item.message, item.uuid);
+      return started ? [toVisitor(started, item.timetoken)] : [];
+    });
   }
 
   async history(channels: string[], perChannel: number): Promise<WireMessage[]> {
+    const ids = channels.filter(isVisitorChannel);
     const out: WireMessage[] = [];
-    // Up to 500 channels per call, 25 messages each when more than one.
-    for (let i = 0; i < channels.length; i += 500) {
-      const batch = channels.slice(i, i + 500);
-      try {
-        const res = await this.client.fetchMessages({
-          channels: batch,
-          count: batch.length > 1 ? Math.min(perChannel, 25) : perChannel,
-        });
-        for (const [channel, items] of Object.entries(res.channels)) {
-          for (const item of items) {
-            if (isText(item.message)) out.push(toWire(channel, item.message as unknown as TextPayload, item.timetoken));
-          }
+    for (let i = 0; i < ids.length; i += MAX_HISTORY_CHANNELS) {
+      const batch = ids.slice(i, i + MAX_HISTORY_CHANNELS);
+      const stored = await this.fetchStored(batch, batch.length > 1 ? Math.min(perChannel, MAX_BATCH_HISTORY) : perChannel);
+      for (const [channel, items] of Object.entries(stored)) {
+        for (const item of items) {
+          const text = readText(item.message, item.uuid);
+          if (text) out.push(toWire(channel, text, item.timetoken));
         }
-      } catch (err) {
-        console.warn('Could not load history', err);
       }
     }
     return out.sort((a, b) => a.seq - b.seq);
   }
 
+  private async fetchStored(channels: string[], count: number): Promise<PubNubType.History.FetchMessagesResponse['channels']> {
+    try {
+      return (await this.client.fetchMessages({ channels, count })).channels;
+    } catch (err) {
+      if (isPersistenceOff(err)) return {};
+      throw err;
+    }
+  }
+
   watch(channels: string[]) {
-    const added = channels.filter((c) => !this.watched.has(c));
+    // Subscribing to a channel the token doesn't cover would deny the whole connection.
+    const added = channels.filter((c) => isVisitorChannel(c) && !this.watched.has(c));
     if (!added.length) return;
     added.forEach((c) => this.watched.add(c));
     const { client } = this;

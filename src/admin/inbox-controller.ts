@@ -38,6 +38,9 @@ const VISITOR_RETENTION_MS = 30 * 24 * 60 * 60 * 1000;
 const MAX_KNOWN_VISITORS = 200;
 const PREVIEW_HISTORY = 25;
 const FULL_HISTORY = 100;
+/** Wait before retrying a failed load; doubles up to the maximum. */
+const RETRY_MS = 5000;
+const MAX_RETRY_MS = 60_000;
 const PALETTE = ['#0d6b5c', '#7a4fb5', '#b8542a', '#2f6db5', '#8a6a12', '#a83f68', '#3c7d3a', '#5a5f9e'];
 const STATUS_RANK: Record<MessageStatus, number> = { failed: 0, sending: 1, sent: 2, seen: 3 };
 
@@ -87,6 +90,15 @@ const prune = (visitors: VisitorInfo[], now = Date.now()) =>
     .filter((v) => now - v.startedAt < VISITOR_RETENTION_MS)
     .sort((a, b) => b.startedAt - a.startedAt)
     .slice(0, MAX_KNOWN_VISITORS);
+/** One entry per channel: its last details, and when it first started. */
+const latestPerChannel = (visitors: VisitorInfo[]) => {
+  const byChannel = new Map<string, VisitorInfo>();
+  for (const v of visitors) {
+    const startedAt = Math.min(v.startedAt, byChannel.get(v.channel)?.startedAt ?? Infinity);
+    byChannel.set(v.channel, { ...v, startedAt });
+  }
+  return [...byChannel.values()];
+};
 
 export class InboxController implements ReactiveController {
   phase: InboxPhase = 'signed-out';
@@ -110,6 +122,11 @@ export class InboxController implements ReactiveController {
   private connected = false;
   /** The transport connected while the inbox was still loading, so something may have been missed. */
   private refreshAfterLoad = false;
+  private retryTimer?: ReturnType<typeof setTimeout>;
+  private retryDelay = RETRY_MS;
+  /** Channels whose history loaded, and the newest `seq` it had: catching up starts there. */
+  private synced = new Set<string>();
+  private syncedUpTo = 0;
   /**
    * Bumped by every sign-in, restore and reset. An async step that resumes
    * under a different generation was superseded and must not touch state.
@@ -242,8 +259,10 @@ export class InboxController implements ReactiveController {
     if (!c || !this.transport) return;
     const channel = latest(c).channel;
     const id = uid();
+    // Only the backend knows its `seq` scale: until it answers, share the last message's, which sorts after it.
+    const seq = Math.max(0, ...[...c.messages.values()].map((m) => m.seq));
     this.addMessage(
-      { id, channel, authorId: this.me.id, author: this.me.name, text, ts: Date.now(), seq: Date.now(), status: 'sending' },
+      { id, channel, authorId: this.me.id, author: this.me.name, text, ts: Date.now(), seq, status: 'sending' },
       false,
     );
     this.update();
@@ -300,49 +319,74 @@ export class InboxController implements ReactiveController {
     this.refreshAfterLoad = false;
     this.attach(transport);
     const known = prune(read<VisitorInfo[]>(localStorage, this.keys.visitors, []));
-    const recent = await transport.recentVisitors();
+    known.forEach((v) => this.addVisitor(v, false));
+    const complete = await this.sync(transport);
     if (gen !== this.generation) return;
-    [...known, ...recent].forEach((v) => this.addVisitor(v, false));
-    this.persistVisitors();
-
-    const channels = [...this.byChannel.keys()];
-    transport.watch(channels);
-    const history = await transport.history(channels, PREVIEW_HISTORY);
-    if (gen !== this.generation) return;
-    history.forEach((m) => this.addMessage(m, false));
     this.phase = 'ready';
     this.update();
+    if (!complete) this.onNotify?.("Some chats couldn't be loaded. Trying again…");
     if (this.refreshAfterLoad) void this.refresh();
   }
 
   /** Catches up on chats and messages missed while disconnected. */
   private async refresh() {
-    const transport = this.transport;
+    const { transport, generation: gen } = this;
     if (!transport) return;
     this.refreshAfterLoad = false;
-    const gen = this.generation;
-    try {
-      const recent = await transport.recentVisitors();
-      if (gen !== this.generation) return;
-      recent.forEach((v) => this.addVisitor(v, false));
-      this.persistVisitors();
-
-      const channels = [...this.byChannel.keys()];
-      transport.watch(channels);
-      const history = await transport.history(channels, PREVIEW_HISTORY);
-      if (gen !== this.generation) return;
-      history.forEach((m) => this.addMessage(m, false));
-      // More may be missing than the preview covers: load it when each one is opened again.
-      this.conversations.forEach((c) => (c.fullHistory = false));
-      const active = this.activeId ? this.conversations.get(this.activeId) : undefined;
-      if (active) {
-        if (document.visibilityState === 'visible') this.markRead(active);
-        void this.loadFullHistory(active);
-      }
-      this.update();
-    } catch (err) {
-      console.error('Could not catch up after reconnecting', err);
+    await this.sync(transport);
+    if (gen !== this.generation) return;
+    // More may be missing than the preview covers: load it when each one is opened again.
+    this.conversations.forEach((c) => (c.fullHistory = false));
+    const active = this.activeId ? this.conversations.get(this.activeId) : undefined;
+    if (active) {
+      if (document.visibilityState === 'visible') this.markRead(active);
+      void this.loadFullHistory(active);
     }
+    this.update();
+  }
+
+  /**
+   * Loads recent chats and the last messages of every known one, or just the
+   * new messages where they loaded before. Resolves with whether all of it
+   * worked; if not, what did load is shown and the rest is retried later.
+   */
+  private async sync(transport: AdminTransport): Promise<boolean> {
+    const gen = this.generation;
+    clearTimeout(this.retryTimer);
+    let complete = true;
+    const failed = (err: unknown) => {
+      complete = false;
+      if (gen === this.generation) console.error('Could not load the latest chats, retrying', err);
+      return [];
+    };
+
+    const recent = await transport.recentVisitors().catch(failed);
+    if (gen !== this.generation) return false;
+    latestPerChannel(recent).forEach((v) => this.addVisitor(v, false));
+    this.persistVisitors();
+
+    const channels = [...this.byChannel.keys()];
+    transport.watch(channels);
+    const loaded = channels.filter((c) => this.synced.has(c));
+    const fresh = channels.filter((c) => !this.synced.has(c));
+    const since = this.syncedUpTo || undefined;
+    const histories = await Promise.all([
+      loaded.length ? transport.history(loaded, PREVIEW_HISTORY, since).catch(failed) : [],
+      fresh.length ? transport.history(fresh, PREVIEW_HISTORY).catch(failed) : [],
+    ]);
+    if (gen !== this.generation) return false;
+    const history = histories.flat();
+    history.forEach((m) => this.addMessage(m, false));
+
+    if (complete) {
+      channels.forEach((c) => this.synced.add(c));
+      this.syncedUpTo = history.reduce((max, m) => Math.max(max, m.seq), this.syncedUpTo);
+      this.retryDelay = RETRY_MS;
+    } else {
+      this.retryTimer = setTimeout(() => void this.refresh(), this.retryDelay);
+      this.retryDelay = Math.min(this.retryDelay * 2, MAX_RETRY_MS);
+    }
+    return complete;
   }
 
   /** Loads what was sent before a chat was announced, e.g. when the announcement was late. */
@@ -398,6 +442,10 @@ export class InboxController implements ReactiveController {
 
   private reset() {
     this.generation++;
+    clearTimeout(this.retryTimer);
+    this.retryDelay = RETRY_MS;
+    this.synced.clear();
+    this.syncedUpTo = 0;
     this.conversations.forEach((c) => clearTimeout(c.typingTimer));
     this.conversations.clear();
     this.listCache = undefined;
@@ -452,6 +500,8 @@ export class InboxController implements ReactiveController {
   /** Conversations are keyed by email, so a new email takes the chat to another conversation. */
   private moveVisitor(from: Conversation, index: number, visitor: VisitorInfo, id: string) {
     const isNew = !this.conversations.has(id);
+    // The agent has this very chat open (the one replies go to), so the selection follows it.
+    if (this.activeId === from.id && latest(from).channel === visitor.channel) this.activeId = id;
     from.visitors.splice(index, 1);
     this.byChannel.delete(visitor.channel);
     if (isNew) this.lastReads[id] = from.lastRead;
@@ -472,19 +522,21 @@ export class InboxController implements ReactiveController {
     if (from.visitors.length) return;
     clearTimeout(from.typingTimer);
     this.conversations.delete(from.id);
-    if (this.activeId === from.id) this.activeId = id;
   }
 
   private addMessage(m: WireMessage, live: boolean) {
     const c = this.conversationOf(m.channel);
     if (!c) return;
     const existing = c.messages.get(m.id);
+    // Senders choose the ids: nobody gets to replace someone else's message.
+    if (existing && existing.authorId !== m.authorId) return;
     const mine = m.authorId === this.me.id;
     let status = m.status;
     if (mine) {
       // Keep the most advanced status: an echo must not undo "seen".
       if (existing?.status && (!status || STATUS_RANK[existing.status] > STATUS_RANK[status])) status = existing.status;
-      if (m.seq <= c.seenUpTo) status = 'seen';
+      // Not before it's sent: until then its `seq` is provisional.
+      if (m.seq <= c.seenUpTo && status !== 'sending' && status !== 'failed') status = 'seen';
       // Replying means the agent has read the conversation.
       c.lastRead = Math.max(c.lastRead, m.seq);
     }

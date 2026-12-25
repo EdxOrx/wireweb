@@ -68,10 +68,18 @@ export interface AdminTransport {
    * transport is swapped; `resume` may follow. Without it, `signOut` is called.
    */
   disconnect?(): void;
-  /** Chats started recently, if the provider keeps history of them. */
+  /**
+   * Chats started recently, if the provider keeps history of them. If a channel
+   * repeats, its last entry has the current details. Throw if they can't be
+   * loaded: the inbox opens anyway and retries.
+   */
   recentVisitors(): Promise<VisitorInfo[]>;
-  /** History for several channels, oldest first. */
-  history(channels: string[], perChannel: number): Promise<WireMessage[]>;
+  /**
+   * History for several channels, oldest first. Throw if it can't be loaded.
+   * `since` is a hint when catching up: the inbox already has what came before
+   * that `seq`, so older messages may be left out.
+   */
+  history(channels: string[], perChannel: number, since?: number): Promise<WireMessage[]>;
   /** Starts receiving live events for these conversation channels. */
   watch(channels: string[]): void;
   send(channel: string, message: { id: string; text: string; author: string }): Promise<WireMessage>;

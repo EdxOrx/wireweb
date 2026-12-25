@@ -23,7 +23,7 @@
       },
       "peerDependencies": {
         "@supabase/supabase-js": "^2.100.0",
-        "pubnub": ">=9",
+        "pubnub": "^13.0.3",
       },
       "optionalPeers": [
         "@supabase/supabase-js",

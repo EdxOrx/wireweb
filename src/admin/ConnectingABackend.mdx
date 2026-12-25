@@ -27,8 +27,8 @@ in-memory implementation you can copy as a starting point.
 | `resume(session)` | Page reload with a stored session | Reconnect with it; throw if it's no longer valid |
 | `signOut()` | Sign out | Disconnect, stop emitting events and forget stored credentials |
 | `disconnect()` | The inbox leaves the page, or its transport is swapped | Optional: disconnect but stay signed in, so `resume` works. Without it, `signOut()` is called |
-| `recentVisitors()` | After connecting and reconnecting | Chats started recently (`[]` if you don't keep them) |
-| `history(channels, perChannel)` | After connecting and reconnecting, when a chat starts, and when one is opened | Past messages, oldest first |
+| `recentVisitors()` | After connecting and reconnecting | Chats started recently (`[]` if you don't keep them). Throw if loading fails; the inbox retries |
+| `history(channels, perChannel, since?)` | After connecting and reconnecting, when a chat starts, and when one is opened | Past messages, oldest first. With `since`, you may leave out messages with a lower `seq`. Throw if loading fails |
 | `watch(channels)` | For every known conversation | Start receiving its live events |
 | `send(channel, { id, text, author })` | The agent replies | Deliver it; resolve with the stored message |
 | `setTyping(channel, typing)` | The agent types or stops | Optional: forward to the visitor |

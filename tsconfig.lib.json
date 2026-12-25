@@ -9,5 +9,5 @@
     "outDir": "lib"
   },
   "include": ["src"],
-  "exclude": ["src/**/*.stories.ts", "src/**/fixtures.ts", "src/main.ts", "src/admin/main.ts"]
+  "exclude": ["src/**/*.stories.ts", "src/**/*.test.ts","src/**/fixtures.ts", "src/main.ts", "src/admin/main.ts"]
 }

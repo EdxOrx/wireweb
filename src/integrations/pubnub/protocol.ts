@@ -40,8 +40,49 @@ export interface StartedPayload {
   ts?: number;
 }
 
-export const isText = (m: unknown): m is TextPayload => (m as TextPayload)?.type === 'text';
-export const isStarted = (m: unknown): m is StartedPayload => (m as StartedPayload)?.type === 'chat_started';
+const isOptional = (value: unknown, type: 'string' | 'number') => value === undefined || typeof value === type;
+
+/** Checks the shape only: anyone with a token can publish anything. Use `readText` to also know who sent it. */
+export const isText = (m: unknown): m is TextPayload => {
+  const p = m as TextPayload | null;
+  return (
+    p?.type === 'text' &&
+    typeof p.text === 'string' &&
+    typeof p.sender === 'string' &&
+    isOptional(p.name, 'string') &&
+    isOptional(p.id, 'string') &&
+    isOptional(p.ts, 'number')
+  );
+};
+
+/** Checks the shape, and that the chat is the visitor's own channel. Use `readStarted` to also check who sent it. */
+export const isStarted = (m: unknown): m is StartedPayload => {
+  const p = m as StartedPayload | null;
+  return (
+    p?.type === 'chat_started' &&
+    typeof p.channel === 'string' &&
+    isVisitorChannel(p.channel) &&
+    p.channel === `chat.${p.uuid}` &&
+    isOptional(p.name, 'string') &&
+    isOptional(p.email, 'string') &&
+    isOptional(p.phone, 'string') &&
+    isOptional(p.ts, 'number')
+  );
+};
+
+/**
+ * A text message with `sender` set to who really published it. `publisher` is
+ * the user id PubNub reports, which a token ties to its owner; the payload's
+ * own `sender` could claim to be the agent. Null if it isn't a valid message.
+ */
+export function readText(message: unknown, publisher: string | null | undefined): TextPayload | null {
+  if (!publisher || !isText(message)) return null;
+  return { ...message, sender: publisher, bot: publisher === ADMIN_ID && message.bot === true };
+}
+
+/** A chat announcement, or null if it's malformed or announces someone else's chat. */
+export const readStarted = (message: unknown, publisher: string | null | undefined): StartedPayload | null =>
+  isStarted(message) && message.uuid === publisher ? message : null;
 
 interface StatusEvent {
   category?: string;

@@ -38,6 +38,14 @@ export interface SupabaseAdminOptions extends SupabaseConnectionOptions {
 const ADMIN_TOPIC = 'chat:admin';
 const RECENT_VISITORS = 100;
 const HISTORY_CONCURRENCY = 8;
+/** Conversations per history query, so the ids fit in the request's URL. */
+const HISTORY_BATCH = 50;
+/** Rows per page when catching up; Supabase returns at most 1000 by default. */
+const CATCH_UP_PAGE = 500;
+/** Catching up goes back a little further, for messages that were still being saved last time. */
+const CATCH_UP_OVERLAP_MS = 10_000;
+/** PostgREST: it found no relationship between the tables, or several. */
+const NO_RELATIONSHIP = ['PGRST200', 'PGRST201'];
 /** Not the visitor connection's key, so signing in here never replaces a visitor's session (or the reverse). */
 const DEFAULT_AUTH_STORAGE_KEY = 'supabase-chat-admin-auth';
 
@@ -156,27 +164,52 @@ export class SupabaseAdminTransport implements AdminTransport {
   }
 
   async recentVisitors(): Promise<VisitorInfo[]> {
-    const { data, error } = await this.signedIn
+    const gen = this.generation;
+    const result = await this.signedIn
       .from('chat_conversations')
       .select(CONVERSATION_COLUMNS)
       .order('created_at', { ascending: false })
       .limit(RECENT_VISITORS);
-    if (error) {
-      console.warn('Could not load conversations', error);
-      return [];
-    }
-    return (data as ConversationRow[]).map(toVisitor);
+    const rows = this.rowsOf<ConversationRow>(result, gen);
+    // Row level security hides everything from someone who is no longer an admin, without an error.
+    if (!rows.length) await this.checkStillAdmin(gen);
+    return rows.map(toVisitor);
   }
 
-  async history(channels: string[], perChannel: number): Promise<WireMessage[]> {
+  async history(channels: string[], perChannel: number, since?: number): Promise<WireMessage[]> {
     const ids = channels.filter(isConversationId);
-    const out: WireMessage[] = [];
+    if (!ids.length) return [];
+    const rows = since === undefined ? await this.latestMessages(ids, perChannel) : await this.messagesSince(ids, since);
+    return rows.map((row) => this.toWire(row)).sort((a, b) => a.seq - b.seq);
+  }
 
-    // One query per conversation, so each gets its latest messages; a few at a time.
+  /** The last messages of each conversation, many conversations per query. */
+  private async latestMessages(ids: string[], perChannel: number): Promise<MessageRow[]> {
+    const gen = this.generation;
+    const out: MessageRow[] = [];
+    for (let i = 0; i < ids.length; i += HISTORY_BATCH) {
+      const batch = ids.slice(i, i + HISTORY_BATCH);
+      // The limit applies to each conversation's messages, not to all of them together.
+      const result = await this.signedIn
+        .from('chat_conversations')
+        .select(`id, chat_messages!conversation_id(${MESSAGE_COLUMNS})`)
+        .in('id', batch)
+        .order('created_at', { referencedTable: 'chat_messages', ascending: false })
+        .limit(perChannel, { referencedTable: 'chat_messages' });
+      // Nesting needs a foreign key between the tables.
+      if (result.error && NO_RELATIONSHIP.includes(result.error.code)) return this.latestMessagesOneByOne(ids, perChannel);
+      for (const row of this.rowsOf<{ chat_messages: MessageRow[] }>(result, gen)) out.push(...row.chat_messages);
+    }
+    return out;
+  }
+
+  /** One query per conversation, a few at a time. */
+  private async latestMessagesOneByOne(ids: string[], perChannel: number): Promise<MessageRow[]> {
+    const gen = this.generation;
+    const out: MessageRow[] = [];
     for (let i = 0; i < ids.length; i += HISTORY_CONCURRENCY) {
-      const batch = ids.slice(i, i + HISTORY_CONCURRENCY);
       const results = await Promise.all(
-        batch.map((id) =>
+        ids.slice(i, i + HISTORY_CONCURRENCY).map((id) =>
           this.signedIn
             .from('chat_messages')
             .select(MESSAGE_COLUMNS)
@@ -185,12 +218,48 @@ export class SupabaseAdminTransport implements AdminTransport {
             .limit(perChannel),
         ),
       );
-      for (const { data, error } of results) {
-        if (error) console.warn('Could not load history', error);
-        else out.push(...(data as MessageRow[]).map((row) => this.toWire(row)));
-      }
+      for (const result of results) out.push(...this.rowsOf<MessageRow>(result, gen));
     }
-    return out.sort((a, b) => a.seq - b.seq);
+    return out;
+  }
+
+  /** Everything new since then, whatever the conversation: usually a single short page. */
+  private async messagesSince(ids: string[], since: number): Promise<MessageRow[]> {
+    const gen = this.generation;
+    const wanted = new Set(ids);
+    const from = new Date(since - CATCH_UP_OVERLAP_MS).toISOString();
+    const out: MessageRow[] = [];
+    let offset = 0;
+    while (true) {
+      const result = await this.signedIn
+        .from('chat_messages')
+        .select(MESSAGE_COLUMNS)
+        .gte('created_at', from)
+        .order('created_at', { ascending: true })
+        .order('id', { ascending: true })
+        .range(offset, offset + CATCH_UP_PAGE - 1);
+      const rows = this.rowsOf<MessageRow>(result, gen);
+      // Until an empty page, since the project may allow fewer rows than asked for.
+      if (!rows.length) return out;
+      out.push(...rows.filter((row) => wanted.has(row.conversation_id)));
+      offset += rows.length;
+    }
+  }
+
+  /** A query's rows. Throws if it failed, and reports it when the session is no longer accepted. */
+  private rowsOf<T>({ data, error, status }: { data: unknown; error: { message: string } | null; status: number }, gen: number): T[] {
+    if (!error) return (data ?? []) as T[];
+    if (status === 401) this.emitDenied(gen);
+    throw new Error(`Supabase query failed: ${error.message}`, { cause: error });
+  }
+
+  private async checkStillAdmin(gen: number) {
+    const { data, error } = await this.signedIn.rpc('chat_is_admin');
+    if (!error && !data) this.emitDenied(gen);
+  }
+
+  private emitDenied(gen: number) {
+    if (gen === this.generation) this.events.emit('connection', { state: 'denied' });
   }
 
   watch() {
