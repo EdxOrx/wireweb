@@ -41,19 +41,19 @@ You don't need a Firebase or Expo account for push notifications. The phone app 
 Your website needs a build tool that handles npm packages, such as Astro, Next.js or Vite. In your website's folder, run:
 
 ```sh
-npm install wireweb @supabase/supabase-js   # for Supabase
-npm install wireweb pubnub                  # for PubNub
+npm install wireweb-chat @supabase/supabase-js   # for Supabase
+npm install wireweb-chat pubnub                  # for PubNub
 ```
 
 | Import | What it has |
 |---|---|
-| `wireweb` | The chat bubble |
-| `wireweb/admin` | The web inbox |
-| `wireweb/supabase` | Connects both to Supabase |
-| `wireweb/pubnub` | Connects both to PubNub |
-| `wireweb/pubnub/server` | The PubNub endpoints for your server |
-| `wireweb/captcha` | Cloudflare Turnstile, and the captcha page for the phone app |
-| `wireweb/gemini` | Bot answers from Google Gemini (server only) |
+| `wireweb-chat` | The chat bubble |
+| `wireweb-chat/admin` | The web inbox |
+| `wireweb-chat/supabase` | Connects both to Supabase |
+| `wireweb-chat/pubnub` | Connects both to PubNub |
+| `wireweb-chat/pubnub/server` | The PubNub endpoints for your server |
+| `wireweb-chat/captcha` | Cloudflare Turnstile, and the captcha page for the phone app |
+| `wireweb-chat/gemini` | Bot answers from Google Gemini (server only) |
 
 ## Change how it looks
 
@@ -124,5 +124,5 @@ bun run build:lib
 bun link
 
 # In your website
-bun link wireweb
+bun link wireweb-chat
 ```

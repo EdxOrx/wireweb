@@ -25,7 +25,7 @@ Save all four as environment variables on your server.
 Each handler takes a standard `Request` and returns a `Response`, so it fits Astro, Next.js, Hono, and Netlify or Vercel functions.
 
 ```ts
-import { createAdminTokenHandler, createVisitorTokenHandler } from 'wireweb/pubnub/server';
+import { createAdminTokenHandler, createVisitorTokenHandler } from 'wireweb-chat/pubnub/server';
 
 const keys = {
   publishKey: process.env.PUBNUB_PUBLISH_KEY!,
@@ -54,8 +54,8 @@ createAdminTokenHandler({ ...keys, adminKey, allowRequest: (request) => myLimite
 <chat-widget id="chat" position="right" heading="My Shop"></chat-widget>
 
 <script type="module">
-  import 'wireweb';
-  import { PubNubVisitorConnection } from 'wireweb/pubnub';
+  import 'wireweb-chat';
+  import { PubNubVisitorConnection } from 'wireweb-chat/pubnub';
 
   new PubNubVisitorConnection({ tokenEndpoint: '/api/pubnub-token' }).attach(document.getElementById('chat'));
 </script>
@@ -69,8 +69,8 @@ Create a page, for example `/chat-admin`, and sign in there with your admin key:
 <admin-app brand="My Shop"></admin-app>
 
 <script type="module">
-  import 'wireweb/admin';
-  import { PubNubAdminTransport } from 'wireweb/pubnub';
+  import 'wireweb-chat/admin';
+  import { PubNubAdminTransport } from 'wireweb-chat/pubnub';
 
   document.querySelector('admin-app').transport = new PubNubAdminTransport({ tokenEndpoint: '/api/admin-token' });
 </script>
@@ -92,8 +92,8 @@ Then [turn on push notifications](../pubnub-functions/README.md).
 It replies until you step in, then stays out of that chat for 30 minutes. Questions it can't answer are left to you. It needs a Google Gemini API key and one more endpoint, called with `POST`:
 
 ```ts
-import { createGeminiAnswerer } from 'wireweb/gemini';
-import { createPubNubAgentHandler } from 'wireweb/pubnub/server';
+import { createGeminiAnswerer } from 'wireweb-chat/gemini';
+import { createPubNubAgentHandler } from 'wireweb-chat/pubnub/server';
 
 // POST /api/agent-reply
 export const agentReply = createPubNubAgentHandler({

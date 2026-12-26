@@ -27,8 +27,8 @@ Runs the chat on your own [Supabase](https://supabase.com) project. You can do e
 <chat-widget id="chat" position="right" heading="My Shop"></chat-widget>
 
 <script type="module">
-  import 'wireweb';
-  import { SupabaseVisitorConnection } from 'wireweb/supabase';
+  import 'wireweb-chat';
+  import { SupabaseVisitorConnection } from 'wireweb-chat/supabase';
 
   new SupabaseVisitorConnection({
     url: 'https://YOUR-PROJECT.supabase.co',
@@ -47,8 +47,8 @@ Create a page, for example `/chat-admin`, and sign in there with the admin's ema
 <admin-app brand="My Shop"></admin-app>
 
 <script type="module">
-  import 'wireweb/admin';
-  import { SupabaseAdminTransport } from 'wireweb/supabase';
+  import 'wireweb-chat/admin';
+  import { SupabaseAdminTransport } from 'wireweb-chat/supabase';
 
   document.querySelector('admin-app').transport = new SupabaseAdminTransport({
     url: 'https://YOUR-PROJECT.supabase.co',

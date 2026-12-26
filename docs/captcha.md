@@ -15,7 +15,7 @@ Once it's on, Supabase requires it for **every** sign-in: visitors, the web inbo
 Pass it to the chat bubble, and to the web inbox if you have one:
 
 ```ts
-import { TurnstileCaptcha } from 'wireweb/captcha';
+import { TurnstileCaptcha } from 'wireweb-chat/captcha';
 
 const captcha = new TurnstileCaptcha({ siteKey: 'YOUR_SITE_KEY' });
 
@@ -28,7 +28,7 @@ app.transport = new SupabaseAdminTransport({ url, key, displayName, captcha });
 A captcha only runs in a browser, so the phone app opens a page of your website for it. Create one, for example at `/chat-captcha`, with this script:
 
 ```ts
-import { sendCaptchaToApp, TurnstileCaptcha } from 'wireweb/captcha';
+import { sendCaptchaToApp, TurnstileCaptcha } from 'wireweb-chat/captcha';
 
 sendCaptchaToApp(new TurnstileCaptcha({ siteKey: 'YOUR_SITE_KEY' }));
 ```
