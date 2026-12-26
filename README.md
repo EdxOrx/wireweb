@@ -38,23 +38,12 @@ You don't need a Firebase or Expo account for push notifications. The phone app 
 
 ## Install the library
 
-Your website needs a build tool that handles npm packages, such as Astro, Next.js or Vite. The library isn't on npm yet, so build it from this repo with [Bun](https://bun.sh):
+Your website needs a build tool that handles npm packages, such as Astro, Next.js or Vite. In your website's folder, run:
 
 ```sh
-# In this repo
-bun install
-bun run build:lib
-bun link
-
-# In your website
-bun link wireweb
-bun add @supabase/supabase-js   # for Supabase
-bun add pubnub                  # for PubNub
+npm install wireweb @supabase/supabase-js   # for Supabase
+npm install wireweb pubnub                  # for PubNub
 ```
-
-After changing or updating this repo, run `bun run build:lib` again.
-
-The link only exists on your computer. If your website is built somewhere else, such as Netlify or Vercel, that build also has to get this repo, run `build:lib` and link it.
 
 | Import | What it has |
 |---|---|
@@ -125,4 +114,15 @@ Without `locale`, times follow the visitor's browser. Error messages from Supaba
 bun run dev                          # demo pages
 bun run storybook                    # components one by one
 bunx vitest run --project unit       # unit tests
+```
+
+To try your changes in a website before publishing them, link this repo with [Bun](https://bun.sh):
+
+```sh
+# In this repo, again after each change
+bun run build:lib
+bun link
+
+# In your website
+bun link wireweb
 ```
