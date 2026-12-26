@@ -140,6 +140,8 @@ export class AdminApp extends LitElement {
     return html`<admin-login
       brand=${this.brand}
       name=${prefs.name}
+      email=${prefs.email ?? ''}
+      sign-in-with=${this.transport?.signInWith ?? 'key'}
       error=${this.inbox.error}
       ?busy=${this.inbox.phase === 'signing-in'}
       @admin-sign-in=${(e: CustomEvent<AdminCredentials>) => this.inbox.signIn(e.detail)}

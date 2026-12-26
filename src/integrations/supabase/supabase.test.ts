@@ -11,6 +11,7 @@ type Result = { data?: unknown; error?: unknown; status?: number };
 
 const fake = vi.hoisted(() => ({
   queries: [] as any[],
+  signIns: [] as any[],
   answer: (_query: any): any => ({ data: [] }),
   isAdmin: true,
   userId: 'u1' as string | undefined,
@@ -35,6 +36,12 @@ vi.mock('@supabase/supabase-js', () => ({
       auth: {
         getSession: async () => ({ data: { session: fake.userId ? { user: { id: fake.userId } } : null }, error: null }),
         signInAnonymously: async () => ({ data: { session: { user: { id: (fake.userId = 'anon') } } }, error: null }),
+        signInWithPassword: async (credentials: any) => {
+          fake.signIns.push(credentials);
+          return credentials.password === 'right'
+            ? { data: { user: { id: 'u1' } }, error: null }
+            : { data: { user: null }, error: { code: 'invalid_credentials', message: 'Invalid login credentials' } };
+        },
         signOut: async () => ({}),
       },
       realtime: { setAuth: async () => {} },
@@ -63,7 +70,7 @@ const row = (n: number, conversation: number, created_at = '2026-01-01T00:00:00.
 const answerWith = (answer: (query: Query) => Result) => void (fake.answer = answer);
 
 beforeEach(() => {
-  Object.assign(fake, { channels: [], queries: [], answer: () => ({ data: [] }), isAdmin: true, userId: 'u1' });
+  Object.assign(fake, { channels: [], queries: [], signIns: [], answer: () => ({ data: [] }), isAdmin: true, userId: 'u1' });
   const items = new Map<string, string>();
   vi.stubGlobal('localStorage', {
     getItem: (k: string) => items.get(k) ?? null,
@@ -78,12 +85,20 @@ afterEach(() => {
 });
 
 async function adminTransport() {
-  const transport = new SupabaseAdminTransport({ url: 'https://x.test', key: 'k', adminEmail: 'a@x.com' });
+  const transport = new SupabaseAdminTransport({ url: 'https://x.test', key: 'k' });
   await transport.resume({ userId: 'u1' });
   const onConnection = vi.fn();
   transport.on('connection', onConnection);
   return { transport, onConnection };
 }
+
+test('the admin signs in with the email and password they typed', async () => {
+  const transport = new SupabaseAdminTransport({ url: 'https://x.test', key: 'k', displayName: 'Ana' });
+  expect(transport).toMatchObject({ signInWith: 'email', displayName: 'Ana' });
+  await expect(transport.signIn({ name: '', email: 'a@x.com', key: 'wrong' })).rejects.toThrow('Wrong email or password.');
+  await expect(transport.signIn({ name: '', email: 'a@x.com', key: 'right' })).resolves.toEqual({ userId: 'u1' });
+  expect(fake.signIns[1]).toMatchObject({ email: 'a@x.com', password: 'right' });
+});
 
 test('many conversations load in a few queries', async () => {
   const { transport } = await adminTransport();

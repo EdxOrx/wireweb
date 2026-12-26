@@ -2,9 +2,11 @@ import type { ChatMessageData } from '../components/index.js';
 
 /** What the agent types on the sign-in screen. */
 export interface AdminCredentials {
-  /** Display name shown to visitors on the agent's replies. */
+  /** Display name shown to visitors on the agent's replies. Empty when signing in with an email. */
   name: string;
-  /** Admin key the backend checks before issuing a token. Never stored. */
+  /** Only when the transport's `signInWith` is 'email'. */
+  email?: string;
+  /** Admin key, or the password that goes with `email`. Never stored. */
   key: string;
 }
 
@@ -57,6 +59,10 @@ export interface TransportEvents {
 export interface AdminTransport {
   /** The agent's user id on the provider; messages with this author are "mine". */
   readonly adminId: string;
+  /** What the sign-in form asks for: a name and an admin key (default), or an email and password. */
+  readonly signInWith?: 'key' | 'email';
+  /** Name shown to visitors on replies when the form doesn't ask for one. Defaults to "Agent". */
+  readonly displayName?: string;
   /** Exchanges credentials for a session and connects. */
   signIn(credentials: AdminCredentials): Promise<AdminSession>;
   /** Reconnects with a stored session. */

@@ -16,8 +16,7 @@ import {
  * Connects the agent inbox (<admin-app>) to the Supabase chat, the same
  * database the Supabase visitor connection and the mobile app use:
  *
- *   sign-in             the admin's Supabase user (listed in chat_admins); the
- *                       "admin key" field is the password, the email is `adminEmail`
+ *   sign-in             the email and password of a Supabase user listed in chat_admins
  *   chat_conversations  one row per chat; its id is the inbox's "channel"
  *   chat_messages       one row per message
  *   chat:admin          private Realtime channel where the database broadcasts
@@ -27,12 +26,12 @@ import {
  * Typing and "seen" receipts aren't part of the Supabase setup, and online status
  * is only in the phone app, so the inbox doesn't show them.
  *
- *   app.transport = new SupabaseAdminTransport({ url, key, adminEmail, captcha });
+ *   app.transport = new SupabaseAdminTransport({ url, key, displayName: 'Ana', captcha });
  */
 
 export interface SupabaseAdminOptions extends SupabaseConnectionOptions {
-  /** The admin's email; the password is typed in the sign-in form. */
-  adminEmail: string;
+  /** Name shown to visitors on replies from this inbox. Defaults to "Agent". */
+  displayName?: string;
 }
 
 const ADMIN_TOPIC = 'chat:admin';
@@ -66,6 +65,7 @@ const toVisitor = (row: ConversationRow): VisitorInfo => ({
 });
 
 export class SupabaseAdminTransport implements AdminTransport {
+  readonly signInWith = 'email';
   private getClient: ReturnType<typeof lazyClient>;
   private supabase: SupabaseClient | null = null;
   private channel: RealtimeChannel | null = null;
@@ -82,6 +82,10 @@ export class SupabaseAdminTransport implements AdminTransport {
     this.getClient = lazyClient({ ...options, authStorageKey: options.authStorageKey ?? DEFAULT_AUTH_STORAGE_KEY });
   }
 
+  get displayName() {
+    return this.options.displayName;
+  }
+
   /** The signed-in admin. Every admin's reply counts as "mine", so other admins' replies never show as unread. */
   get adminId() {
     return this.userId;
@@ -91,9 +95,9 @@ export class SupabaseAdminTransport implements AdminTransport {
     return this.events.on(type, listener);
   }
 
-  async signIn({ key }: AdminCredentials): Promise<SupabaseAdminSession> {
-    const { adminEmail: email, captcha } = this.options;
-    if (!email) throw new Error("The admin's email isn't configured.");
+  async signIn({ email, key }: AdminCredentials): Promise<SupabaseAdminSession> {
+    const { captcha } = this.options;
+    if (!email) throw new Error('Enter your admin email.');
     const gen = ++this.generation;
     const supabase = await this.client();
     await this.cleanup;
@@ -102,7 +106,7 @@ export class SupabaseAdminTransport implements AdminTransport {
     this.assertCurrent(gen);
     const { data, error } = await supabase.auth.signInWithPassword({ email, password: key, options: { captchaToken } });
     if (error || !data.user) {
-      if (error?.code === 'invalid_credentials') throw new Error("That password isn't valid.");
+      if (error?.code === 'invalid_credentials') throw new Error('Wrong email or password.');
       throw new Error(error?.message || 'Could not sign in.');
     }
     await this.requireAdmin(supabase);

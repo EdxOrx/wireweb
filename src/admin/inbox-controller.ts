@@ -48,6 +48,7 @@ export type InboxPhase = 'signed-out' | 'signing-in' | 'ready';
 
 export interface AdminPrefs {
   name: string;
+  email?: string;
 }
 
 interface Conversation {
@@ -183,9 +184,9 @@ export class InboxController implements ReactiveController {
     try {
       const session = await transport.signIn(credentials);
       if (gen !== this.generation) return;
-      this.me = { id: transport.adminId, name: credentials.name.trim() || 'Agent' };
+      this.me = { id: transport.adminId, name: credentials.name.trim() || transport.displayName || 'Agent' };
       write(sessionStorage, this.keys.session, { session, me: this.me });
-      write(localStorage, this.keys.prefs, { name: credentials.name.trim() });
+      write(localStorage, this.keys.prefs, { name: credentials.name.trim(), email: credentials.email });
       await this.load(gen);
     } catch (err) {
       if (gen !== this.generation) return;

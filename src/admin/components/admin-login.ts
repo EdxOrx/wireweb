@@ -3,16 +3,17 @@ import { customElement, property, state } from 'lit/decorators.js';
 import { base } from '../../components/shared/theme.js';
 import { chatIcon } from '../../components/shared/icons.js';
 import type { ChatTextField } from '../../components/chat-text-field.js';
+import type { AdminCredentials } from '../types.js';
 import '../../components/chat-text-field.js';
 import '../../components/chat-button.js';
 
-type Field = 'name' | 'key';
+type Field = 'name' | 'email' | 'key';
 
 /**
- * Sign-in card: the agent's display name and the admin key.
+ * Sign-in card: the agent's display name and the admin key, or an email and password.
  *
  * @slot hint - Optional note under the button (e.g. demo credentials).
- * @fires admin-sign-in - `{ name, key }` on a valid submit.
+ * @fires admin-sign-in - `{ name, key }` on a valid submit, with `email` too when signing in with one.
  */
 @customElement('admin-login')
 export class AdminLogin extends LitElement {
@@ -101,14 +102,21 @@ export class AdminLogin extends LitElement {
   @property({ type: Boolean, reflect: true }) busy = false;
   /** Pre-filled display name. */
   @property() name = '';
+  /** Pre-filled email. */
+  @property() email = '';
+  /** Asks for a name and an admin key, or for an email and password. */
+  @property({ attribute: 'sign-in-with' }) signInWith: 'key' | 'email' = 'key';
 
-  @state() private values: Record<Field, string> = { name: '', key: '' };
+  @state() private values: Record<Field, string> = { name: '', email: '', key: '' };
   @state() private errors: Partial<Record<Field, string>> = {};
   @state() private hasHint = false;
 
   willUpdate(changed: PropertyValues<this>) {
     if (changed.has('name')) {
       this.values = { ...this.values, name: this.name };
+    }
+    if (changed.has('email')) {
+      this.values = { ...this.values, email: this.email };
     }
   }
 
@@ -123,8 +131,10 @@ export class AdminLogin extends LitElement {
           <h1>${this.heading}</h1>
           ${this.lede ? html`<p class="lede">${this.lede}</p>` : nothing}
         </div>
-        ${this.field('name', 'Your name', 'text', 'Shown to visitors on your replies', 'name')}
-        ${this.field('key', 'Admin key', 'password', '••••••••', 'current-password')}
+        ${this.usesEmail
+          ? this.field('email', 'Admin email', 'email', 'you@example.com', 'username')
+          : this.field('name', 'Your name', 'text', 'Shown to visitors on your replies', 'name')}
+        ${this.field('key', this.usesEmail ? 'Admin password' : 'Admin key', 'password', '••••••••', 'current-password')}
         ${this.error ? html`<p class="error" role="alert">${this.error}</p>` : nothing}
         <chat-button type="submit" ?busy=${this.busy}>${this.busy ? 'Signing in…' : 'Sign in'}</chat-button>
         <span class="sr" role="status">${this.busy ? 'Signing in…' : ''}</span>
@@ -139,7 +149,11 @@ export class AdminLogin extends LitElement {
     `;
   }
 
-  private field(key: Field, label: string, type: 'text' | 'password', placeholder: string, autocomplete: string) {
+  private get usesEmail() {
+    return this.signInWith === 'email';
+  }
+
+  private field(key: Field, label: string, type: 'text' | 'email' | 'password', placeholder: string, autocomplete: string) {
     return html`<chat-text-field
       name=${key}
       label=${label}
@@ -161,7 +175,8 @@ export class AdminLogin extends LitElement {
     const value = this.values[key].trim();
     let error = '';
     if (key === 'name' && !value) error = 'Enter the name visitors will see.';
-    if (key === 'key' && !value) error = 'Enter your admin key.';
+    if (key === 'email' && !/^\S+@\S+$/.test(value)) error = 'Enter your admin email.';
+    if (key === 'key' && !value) error = this.usesEmail ? 'Enter your admin password.' : 'Enter your admin key.';
     this.errors = { ...this.errors, [key]: error };
     return !error;
   }
@@ -169,14 +184,15 @@ export class AdminLogin extends LitElement {
   private onSubmit(e: SubmitEvent) {
     e.preventDefault();
     if (this.busy) return;
-    const invalid = (['name', 'key'] as Field[]).filter((key) => !this.validate(key));
+    const invalid = ([this.usesEmail ? 'email' : 'name', 'key'] as Field[]).filter((key) => !this.validate(key));
     if (invalid.length) {
       this.updateComplete.then(() =>
         this.renderRoot.querySelector<HTMLElement>(`chat-text-field[name="${invalid[0]}"]`)?.focus(),
       );
       return;
     }
-    const detail = { name: this.values.name.trim(), key: this.values.key };
+    const { name, email, key } = this.values;
+    const detail: AdminCredentials = this.usesEmail ? { name: '', email: email.trim(), key } : { name: name.trim(), key };
     this.dispatchEvent(new CustomEvent('admin-sign-in', { detail, bubbles: true, composed: true }));
   }
 }

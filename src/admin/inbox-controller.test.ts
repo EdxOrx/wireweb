@@ -46,6 +46,16 @@ function setup({ recent = [] as VisitorInfo[], stored = [] as WireMessage[] } = 
   return { inbox, transport, events, recent, stored, signIn: () => inbox.signIn({ name: 'Ana', key: 'k' }) };
 }
 
+test('signing in with an email never shows it to visitors', async () => {
+  const { inbox, transport } = setup();
+  await inbox.signIn({ name: '', email: 'a@x.com', key: 'k' });
+  expect(inbox.me.name).toBe('Agent');
+  expect(inbox.prefs.email).toBe('a@x.com');
+  Object.assign(transport, { displayName: 'Ana' });
+  await inbox.signIn({ name: '', email: 'a@x.com', key: 'k' });
+  expect(inbox.me.name).toBe('Ana');
+});
+
 const settle = () => vi.advanceTimersByTimeAsync(0);
 
 beforeEach(() => {

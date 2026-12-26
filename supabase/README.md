@@ -41,7 +41,7 @@ Open your site and send a message. It should appear in **Table Editor → `chat_
 
 ## 3. Add the web inbox (optional)
 
-Create a page, for example `/chat-admin`, and sign in there with the admin's password. The email is visible in the page's code.
+Create a page, for example `/chat-admin`, and sign in there with the admin's email and password. `displayName` is the name visitors see on your replies.
 
 ```html
 <admin-app brand="My Shop"></admin-app>
@@ -53,7 +53,7 @@ Create a page, for example `/chat-admin`, and sign in there with the admin's pas
   document.querySelector('admin-app').transport = new SupabaseAdminTransport({
     url: 'https://YOUR-PROJECT.supabase.co',
     key: 'YOUR_PUBLISHABLE_KEY',
-    adminEmail: 'admin@example.com',
+    displayName: 'Ana',
   });
 </script>
 ```

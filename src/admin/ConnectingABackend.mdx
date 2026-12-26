@@ -36,6 +36,9 @@ in-memory implementation you can copy as a starting point.
 
 `adminId` is the agent's user id: messages whose `authorId` matches it show as theirs.
 
+To ask for an email and password instead of a name and admin key, set `signInWith` to `'email'`.
+`signIn` then gets `{ email, key }`, where `key` is the password, and visitors see `displayName` on the replies.
+
 ## What the inbox listens to
 
 Emit these through `on(type, listener)`:

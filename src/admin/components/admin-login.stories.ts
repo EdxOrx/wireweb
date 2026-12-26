@@ -49,6 +49,18 @@ export const Default: Story = {
   },
 };
 
+/** For transports that sign in with an email and password, such as Supabase. */
+export const EmailAndPassword: Story = {
+  render: (args) => html`<admin-login sign-in-with="email" @admin-sign-in=${args.onSignIn}></admin-login>`,
+  play: async ({ canvasElement, args }) => {
+    await userEvent.type(input(canvasElement, 'email'), 'admin@example.com');
+    await userEvent.type(input(canvasElement, 'key'), 'secret-password{Enter}');
+    await waitFor(() => expect(args.onSignIn).toHaveBeenCalledOnce());
+    const event = (args.onSignIn as ReturnType<typeof fn>).mock.calls[0][0] as CustomEvent;
+    await expect(event.detail).toEqual({ name: '', email: 'admin@example.com', key: 'secret-password' });
+  },
+};
+
 export const Busy: Story = { args: { name: 'John Doe', busy: true } };
 
 export const ServerError: Story = {

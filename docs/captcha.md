@@ -20,7 +20,7 @@ import { TurnstileCaptcha } from 'webchat-ui/captcha';
 const captcha = new TurnstileCaptcha({ siteKey: 'YOUR_SITE_KEY' });
 
 new SupabaseVisitorConnection({ url, key, captcha }).attach(widget);
-app.transport = new SupabaseAdminTransport({ url, key, adminEmail, captcha });
+app.transport = new SupabaseAdminTransport({ url, key, displayName, captcha });
 ```
 
 ## 3. Add a page for the phone app
