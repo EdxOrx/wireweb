@@ -1,6 +1,7 @@
 import { LitElement, html, css, nothing, type PropertyValues } from 'lit';
 import { customElement, property, state } from 'lit/decorators.js';
 import { base } from './shared/theme.js';
+import { DEFAULT_STRINGS, type ChatStrings } from './shared/strings.js';
 import type { RegisterValues } from './shared/types.js';
 import type { ChatTextField } from './chat-text-field.js';
 import './chat-text-field.js';
@@ -13,26 +14,26 @@ export type FieldText = Partial<Record<Field, string>>;
 
 const FIELDS: {
   key: Field;
-  label: string;
   type: 'text' | 'email' | 'tel';
   autocomplete: string;
   inputmode: string;
-  placeholder: string;
 }[] = [
-  { key: 'name', label: 'Name', type: 'text', autocomplete: 'name', inputmode: 'text', placeholder: 'John Doe' },
-  { key: 'email', label: 'Email', type: 'email', autocomplete: 'email', inputmode: 'email', placeholder: 'john@example.com' },
-  { key: 'phone', label: 'Phone number', type: 'tel', autocomplete: 'tel', inputmode: 'tel', placeholder: '+1 (555) 123-4567' },
+  { key: 'name', type: 'text', autocomplete: 'name', inputmode: 'text' },
+  { key: 'email', type: 'email', autocomplete: 'email', inputmode: 'email' },
+  { key: 'phone', type: 'tel', autocomplete: 'tel', inputmode: 'tel' },
 ];
 
-const VALIDATORS: Record<Field, (v: string) => string> = {
-  name: (v) => (v.trim().length < 2 ? 'Enter your name (at least 2 characters).' : ''),
-  email: (v) =>
-    /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v.trim()) ? '' : 'Enter a valid email, like name@example.com.',
+type ErrorKey = 'nameTooShort' | 'emailInvalid' | 'phoneRequired' | 'phoneCharacters' | 'phoneLength';
+
+/** Each returns the key of the error text, or '' if the value is valid. */
+const VALIDATORS: Record<Field, (v: string) => ErrorKey | ''> = {
+  name: (v) => (v.trim().length < 2 ? 'nameTooShort' : ''),
+  email: (v) => (/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v.trim()) ? '' : 'emailInvalid'),
   phone: (v) => {
-    if (!v.trim()) return 'Enter your phone number.';
-    if (!/^[+\d\s().-]+$/.test(v.trim())) return 'Use digits, spaces, and an optional leading +.';
+    if (!v.trim()) return 'phoneRequired';
+    if (!/^[+\d\s().-]+$/.test(v.trim())) return 'phoneCharacters';
     const digits = v.replace(/\D/g, '').length;
-    return digits >= 7 && digits <= 15 ? '' : 'Phone numbers have 7 to 15 digits.';
+    return digits >= 7 && digits <= 15 ? '' : 'phoneLength';
   },
 };
 
@@ -106,9 +107,11 @@ export class ChatRegisterForm extends LitElement {
   @property({ type: Object }) placeholders: FieldText = {};
   /** Label overrides, e.g. `{ phone: 'Mobile' }`. As an attribute, pass JSON. */
   @property({ type: Object }) labels: FieldText = {};
+  /** Field labels, placeholders and errors. To change a few, spread `DEFAULT_STRINGS` first. */
+  @property({ attribute: false }) strings: ChatStrings = DEFAULT_STRINGS;
 
   @state() private data: RegisterValues = { ...EMPTY };
-  @state() private errors: Partial<Record<Field, string>> = {};
+  @state() private errors: Partial<Record<Field, ErrorKey | ''>> = {};
 
   willUpdate(changed: PropertyValues<this>) {
     if (changed.has('values')) {
@@ -124,21 +127,22 @@ export class ChatRegisterForm extends LitElement {
         ${this.lede ? html`<p class="lede">${this.lede}</p>` : nothing}
       </div>
       <form novalidate @submit=${this.onSubmit}>
-        ${FIELDS.map(
-          (f) => html`<chat-text-field
+        ${FIELDS.map((f) => {
+          const error = this.errors[f.key];
+          return html`<chat-text-field
             name=${f.key}
-            label=${this.labels[f.key] ?? f.label}
+            label=${this.labels[f.key] ?? this.strings[`${f.key}Label`]}
             type=${f.type}
             autocomplete=${f.autocomplete}
             inputmode=${f.inputmode}
-            placeholder=${this.placeholders[f.key] ?? f.placeholder}
+            placeholder=${this.placeholders[f.key] ?? this.strings[`${f.key}Placeholder`]}
             required
             .value=${this.data[f.key]}
-            .error=${this.errors[f.key] ?? ''}
+            .error=${error ? this.strings[error] : ''}
             @input=${(e: Event) => this.onInput(f.key, e)}
             @focusout=${() => this.data[f.key] && this.check(f.key)}
-          ></chat-text-field>`,
-        )}
+          ></chat-text-field>`;
+        })}
         ${this.error ? html`<p class="error" role="alert">${this.error}</p>` : nothing}
         <chat-button type="submit" ?busy=${this.busy}>${this.busy ? this.busyLabel : this.submitLabel}</chat-button>
         <span class="sr" role="status">${this.busy ? this.busyLabel : ''}</span>

@@ -1,6 +1,7 @@
 import { LitElement, html, css } from 'lit';
 import { customElement, property } from 'lit/decorators.js';
 import { base } from './shared/theme.js';
+import { DEFAULT_STRINGS, type ChatStrings } from './shared/strings.js';
 import { chatIcon, closeIcon } from './shared/icons.js';
 import './chat-badge.js';
 
@@ -83,15 +84,17 @@ export class ChatLauncher extends LitElement {
 
   @property({ type: Boolean, reflect: true }) open = false;
   @property({ type: Number }) unread = 0;
+  /** All texts. To change a few, spread `DEFAULT_STRINGS` first. */
+  @property({ attribute: false }) strings: ChatStrings = DEFAULT_STRINGS;
 
   render() {
     // Same text as the badge, so the accessible name includes what is visible.
-    const unread = this.unread > MAX_UNREAD ? `${MAX_UNREAD}+` : this.unread;
+    const unread = this.unread > MAX_UNREAD ? `${MAX_UNREAD}+` : String(this.unread);
     const label = this.open
-      ? 'Close chat'
+      ? this.strings.closeChat
       : this.unread
-        ? `Open chat, ${unread} unread ${this.unread === 1 ? 'message' : 'messages'}`
-        : 'Open chat';
+        ? this.strings.openChatUnread(this.unread, unread)
+        : this.strings.openChat;
     return html`
       <button part="button" type="button" aria-label=${label} aria-expanded=${String(this.open)} @click=${this.toggle}>
         <span class="icon chat">${chatIcon}</span>

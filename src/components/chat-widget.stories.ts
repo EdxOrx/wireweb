@@ -3,6 +3,7 @@ import { html } from 'lit';
 import { expect, fn, userEvent, waitFor } from 'storybook/test';
 import { demoMessages, demoUser } from './shared/fixtures.js';
 import type { ChatMessageData, ChatUser } from './shared/types.js';
+import type { ChatStrings } from './shared/strings.js';
 import type { ChatWidget } from './chat-widget.js';
 import './chat-widget.js';
 
@@ -326,4 +327,104 @@ export const AgentTyping: Story = {
       .messages=${args.messages}
     ></chat-widget>
   `,
+};
+
+/** Every text, so TypeScript flags this story when a new one is added. */
+const spanish: ChatStrings = {
+  heading: 'Soporte',
+  subtitle: 'Solemos responder en unos minutos',
+  online: 'En línea',
+  away: 'Ausente',
+  offline: 'Desconectado',
+  registerHeading: '¡Hola! Cuéntanos quién eres',
+  registerLede: 'Usaremos estos datos para responderte.',
+  registerSubmit: 'Empezar a chatear',
+  registerBusy: 'Iniciando…',
+  registerFailed: 'No se pudo iniciar el chat.',
+  nameLabel: 'Nombre',
+  namePlaceholder: 'Juan Pérez',
+  nameTooShort: 'Escribe tu nombre (al menos 2 caracteres).',
+  emailLabel: 'Correo electrónico',
+  emailPlaceholder: 'juan@example.com',
+  emailInvalid: 'Escribe un correo válido, como nombre@example.com.',
+  phoneLabel: 'Teléfono',
+  phonePlaceholder: '+34 612 345 678',
+  phoneRequired: 'Escribe tu teléfono.',
+  phoneCharacters: 'Usa dígitos, espacios y un + inicial opcional.',
+  phoneLength: 'Los teléfonos tienen entre 7 y 15 dígitos.',
+  placeholder: 'Escribe un mensaje…',
+  sending: 'enviando',
+  sent: 'enviado',
+  seen: 'visto',
+  failed: 'no enviado',
+  typing: (name) => (name ? `${name} está escribiendo` : 'Escribiendo'),
+  today: 'Hoy',
+  yesterday: 'Ayer',
+  openChat: 'Abrir chat',
+  openChatUnread: (unread, shown) => `Abrir chat, ${shown} ${unread === 1 ? 'mensaje' : 'mensajes'} sin leer`,
+  closeChat: 'Cerrar chat',
+  minimizeChat: 'Minimizar chat',
+  editDetails: 'Cambiar tus datos',
+  messages: 'Mensajes',
+  message: 'Mensaje',
+  send: 'Enviar',
+  you: 'Tú:',
+  newMessage: (author, unread) => `Nuevo mensaje de ${author}. ${unread} sin leer.`,
+};
+
+/** Set `strings` to translate the chat, and `locale` for the times. */
+export const Translated: Story = {
+  render: (args, { globals }) => html`
+    <chat-widget
+      open
+      theme=${args.theme ?? globals.theme}
+      locale="es-ES"
+      .strings=${spanish}
+      @chat-register=${args.onRegister}
+    ></chat-widget>
+  `,
+  play: async ({ canvasElement }) => {
+    const root = canvasElement.querySelector('chat-widget')!.shadowRoot!;
+    const form = root.querySelector('chat-register-form')!.shadowRoot!;
+    await expect(form.querySelector('h2')!.textContent).toBe(spanish.registerHeading);
+    await userEvent.click(form.querySelector('chat-button')!.shadowRoot!.querySelector('button')!);
+    const name = form.querySelector('chat-text-field[name="name"]')!.shadowRoot!;
+    await waitFor(() => expect(name.textContent).toContain(spanish.nameTooShort));
+    await expect(name.querySelector('label')!.textContent).toBe(spanish.nameLabel);
+    await expect(root.querySelector('chat-header')!.shadowRoot!.textContent).toContain(spanish.online);
+  },
+};
+
+export const TranslatedConversation: Story = {
+  render: (args, { globals }) => html`
+    <chat-widget
+      open
+      theme=${args.theme ?? globals.theme}
+      locale="es-ES"
+      typing="Ana"
+      .strings=${spanish}
+      .user=${demoUser}
+      .messages=${[
+        { id: 'm1', authorId: demoUser.id, author: demoUser.name, text: 'Hola', ts: new Date(2026, 9, 5, 15, 30).getTime(), status: 'seen' },
+      ]}
+    ></chat-widget>
+  `,
+  play: async ({ canvasElement }) => {
+    const widget = canvasElement.querySelector('chat-widget')!;
+    const root = widget.shadowRoot!;
+    const message = root.querySelector('chat-thread')!.shadowRoot!.querySelector('chat-message')!.shadowRoot!;
+    await expect(message.querySelector('.sr')!.textContent).toBe('Tú:');
+    await expect(message.querySelector('.meta')!.textContent!.trim()).toBe('15:30 · visto');
+    await expect(root.querySelector('chat-typing-indicator')!.shadowRoot!.textContent).toContain('Ana está escribiendo');
+    const composer = root.querySelector('chat-composer')!.shadowRoot!;
+    await expect(composer.querySelector('textarea')!.placeholder).toBe(spanish.placeholder);
+
+    widget.hide();
+    await widget.updateComplete;
+    widget.addMessage({ id: 'n1', authorId: 'agent-1', author: 'Ana', text: 'Hola', ts: Date.now() });
+    const launcher = root.querySelector('chat-launcher')!.shadowRoot!.querySelector('button')!;
+    await waitFor(() => expect(launcher.getAttribute('aria-label')).toBe('Abrir chat, 1 mensaje sin leer'));
+    await expect(root.querySelector('[role="status"]')!.textContent).toBe('Nuevo mensaje de Ana. 1 sin leer.');
+    widget.show();
+  },
 };

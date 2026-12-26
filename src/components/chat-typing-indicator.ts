@@ -1,6 +1,7 @@
 import { LitElement, html, css } from 'lit';
 import { customElement, property } from 'lit/decorators.js';
 import { base } from './shared/theme.js';
+import { DEFAULT_STRINGS, type ChatStrings } from './shared/strings.js';
 
 /** "Ana is typing" with animated dots. */
 @customElement('chat-typing-indicator')
@@ -57,6 +58,8 @@ export class ChatTypingIndicator extends LitElement {
 
   /** Who is typing. Empty shows only the dots. */
   @property() name = '';
+  /** All texts. To change a few, spread `DEFAULT_STRINGS` first. */
+  @property({ attribute: false }) strings: ChatStrings = DEFAULT_STRINGS;
 
   private internals = this.attachInternals();
 
@@ -67,7 +70,7 @@ export class ChatTypingIndicator extends LitElement {
   render() {
     return html`
       <span class="dots" aria-hidden="true"><span></span><span></span><span></span></span>
-      <span>${this.name ? `${this.name} is typing` : 'Typing'}</span>
+      <span>${this.strings.typing(this.name)}</span>
     `;
   }
 }

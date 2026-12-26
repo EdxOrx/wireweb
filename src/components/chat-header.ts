@@ -1,13 +1,8 @@
 import { LitElement, html, css, nothing } from 'lit';
 import { customElement, property } from 'lit/decorators.js';
 import { base } from './shared/theme.js';
+import { DEFAULT_STRINGS, type ChatStrings } from './shared/strings.js';
 import type { PresenceStatus } from './shared/types.js';
-
-const STATUS_TEXT: Record<PresenceStatus, string> = {
-  online: 'Online',
-  away: 'Away',
-  offline: 'Offline',
-};
 
 /**
  * Brand-colored panel header with a logo mark, title, subtitle and actions.
@@ -99,6 +94,8 @@ export class ChatHeader extends LitElement {
   @property() status: PresenceStatus | '' = '';
   /** Letter for the logo mark. Defaults to the first letter of `heading`. */
   @property() mark = '';
+  /** All texts. To change a few, spread `DEFAULT_STRINGS` first. */
+  @property({ attribute: false }) strings: ChatStrings = DEFAULT_STRINGS;
 
   render() {
     const mark = this.mark || this.heading.trim().charAt(0);
@@ -109,7 +106,7 @@ export class ChatHeader extends LitElement {
         ${this.subtitle || this.status
           ? html`<div class="sub">
               ${this.status
-                ? html`<span class="dot ${this.status}" aria-hidden="true"></span>${STATUS_TEXT[this.status]}${this.subtitle ? ' · ' : ''}`
+                ? html`<span class="dot ${this.status}" aria-hidden="true"></span>${this.strings[this.status]}${this.subtitle ? ' · ' : ''}`
                 : nothing}${this.subtitle}
             </div>`
           : nothing}

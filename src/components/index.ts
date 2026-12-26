@@ -14,4 +14,5 @@ export * from './chat-thread.js';
 export * from './chat-toast.js';
 export * from './chat-typing-indicator.js';
 export * from './chat-widget.js';
+export { DEFAULT_STRINGS, type ChatStrings } from './shared/strings.js';
 export type * from './shared/types.js';

@@ -1,3 +1,5 @@
+import type { ChatStrings } from './strings.js';
+
 export const initials = (name: string) =>
   name
     .trim()
@@ -8,8 +10,9 @@ export const initials = (name: string) =>
     .join('')
     .toUpperCase();
 
-export const formatTime = (ts: number) =>
-  new Date(ts).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+/** An empty `locale` follows the browser. */
+export const formatTime = (ts: number, locale = '') =>
+  new Date(ts).toLocaleTimeString(locale || [], { hour: '2-digit', minute: '2-digit' });
 
 const sameDay = (a: number, b: number) => new Date(a).toDateString() === new Date(b).toDateString();
 const isYesterday = (ts: number, now: number) => {
@@ -27,10 +30,15 @@ export const formatRelative = (ts: number, now = Date.now()) => {
 };
 
 /** "Today", "Yesterday" or "Monday, Oct 3": label for day dividers. */
-export const formatDay = (ts: number, now = Date.now()) => {
-  if (sameDay(ts, now)) return 'Today';
-  if (isYesterday(ts, now)) return 'Yesterday';
-  return new Date(ts).toLocaleDateString([], { weekday: 'long', month: 'short', day: 'numeric' });
+export const formatDay = (
+  ts: number,
+  strings: Pick<ChatStrings, 'today' | 'yesterday'>,
+  locale = '',
+  now = Date.now(),
+) => {
+  if (sameDay(ts, now)) return strings.today;
+  if (isYesterday(ts, now)) return strings.yesterday;
+  return new Date(ts).toLocaleDateString(locale || [], { weekday: 'long', month: 'short', day: 'numeric' });
 };
 
 export { sameDay };

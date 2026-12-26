@@ -91,6 +91,25 @@ The link only exists on your computer. If your website is built somewhere else, 
 
 `<admin-app>` takes `theme`, `primary` and `primary-dark` too, and `brand` for its title.
 
+## Translate the chat
+
+The chat is in English. Set `strings` to change any of its texts, and `locale` for how times are written:
+
+```js
+const chat = document.querySelector('chat-widget');
+chat.locale = 'es-ES';
+chat.strings = {
+  heading: 'Soporte',
+  registerHeading: '¡Hola! Cuéntanos quién eres',
+  send: 'Enviar',
+  typing: (name) => (name ? `${name} está escribiendo` : 'Escribiendo'),
+};
+```
+
+Texts you leave out stay in English. [strings.ts](src/components/shared/strings.ts) lists them all, and the `ChatStrings` type checks them in TypeScript. If you also set `heading`, `subtitle`, `placeholder`, `labels` or `placeholders` on the chat, those win.
+
+Without `locale`, times follow the visitor's browser. Error messages from Supabase, PubNub and the captcha are still in English, and so is the web inbox.
+
 ## Keep these secret
 
 | Safe in your website's code | Never in your website's code |

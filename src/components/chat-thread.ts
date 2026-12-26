@@ -2,6 +2,7 @@ import { LitElement, html, css, nothing, type PropertyValues } from 'lit';
 import { customElement, property } from 'lit/decorators.js';
 import { repeat } from 'lit/directives/repeat.js';
 import { base } from './shared/theme.js';
+import { DEFAULT_STRINGS, type ChatStrings } from './shared/strings.js';
 import type { ChatMessageData } from './shared/types.js';
 import { formatDay, sameDay } from './shared/utils.js';
 import './chat-message.js';
@@ -58,6 +59,10 @@ export class ChatThread extends LitElement {
   @property({ attribute: 'day-dividers', type: Boolean }) dayDividers = false;
   /** Accessible name of the message log. */
   @property() label = 'Messages';
+  /** Language for dates and times, e.g. `es-ES`. Empty follows the browser. */
+  @property() locale = '';
+  /** All texts. To change a few, spread `DEFAULT_STRINGS` first. */
+  @property({ attribute: false }) strings: ChatStrings = DEFAULT_STRINGS;
 
   private internals = this.attachInternals();
   private initialIds: Set<string> | null = null;
@@ -91,13 +96,15 @@ export class ChatThread extends LitElement {
         this.messages,
         (m) => m.id,
         (m, i) => html`${this.dayDividers && (i === 0 || !sameDay(this.messages[i - 1].ts, m.ts))
-            ? html`<div class="day">${formatDay(m.ts)}</div>`
+            ? html`<div class="day">${formatDay(m.ts, this.strings, this.locale)}</div>`
             : nothing}<chat-message
           .author=${m.author}
           .text=${m.text}
           .timestamp=${m.ts}
           .status=${m.status ?? ''}
           .tag=${m.tag ?? ''}
+          .locale=${this.locale}
+          .strings=${this.strings}
           ?mine=${m.authorId === this.currentUserId}
           ?entering=${!this.initialIds!.has(m.id)}
         ></chat-message>`,

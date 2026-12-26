@@ -1,6 +1,7 @@
 import { LitElement, html, css, nothing, type PropertyValues } from 'lit';
 import { customElement, property, query, state } from 'lit/decorators.js';
 import { base } from './shared/theme.js';
+import { DEFAULT_STRINGS, resolveStrings, type ChatStrings } from './shared/strings.js';
 import { chevronDownIcon, userIcon } from './shared/icons.js';
 import { uid } from './shared/utils.js';
 import { syncBrandColors } from './shared/brand.js';
@@ -133,14 +134,26 @@ export class ChatWidget extends LitElement {
   /** Text color on the brand color (dark mode). Derived automatically if empty. */
   @property({ attribute: 'on-primary-dark' }) onPrimaryDark = '';
 
-  @property() heading = 'Support';
-  @property() subtitle = 'We usually reply in a few minutes';
+  /**
+   * Texts to change or translate, e.g. `{ send: 'Enviar' }`. The ones you leave
+   * out stay in English. `heading`, `subtitle`, `placeholder`, `labels` and
+   * `placeholders` win over the same texts here.
+   */
+  @property({ attribute: false }) strings: Partial<ChatStrings> = {};
+  /** Language for times, e.g. `es-ES`. Empty follows the visitor's browser. */
+  @property() locale = '';
+
+  /** Defaults to `strings.heading`. */
+  @property() heading?: string;
+  /** Defaults to `strings.subtitle`. Empty hides it. */
+  @property() subtitle?: string;
   @property() status: PresenceStatus | '' = 'online';
   /** Logo letter in the header. Defaults to the first letter of `heading`. */
   @property() mark = '';
   /** System note at the top of the thread. */
   @property() notice = '';
-  @property() placeholder = 'Write a message…';
+  /** Text in the empty message box. Defaults to `strings.placeholder`. */
+  @property() placeholder?: string;
   /** Go straight to the chat without asking for name, email and phone. */
   @property({ attribute: 'skip-registration', type: Boolean }) skipRegistration = false;
   /** Registration placeholder overrides, e.g. `{ name: 'Jane Smith' }`. As an attribute, pass JSON. */
@@ -160,6 +173,9 @@ export class ChatWidget extends LitElement {
   /** The registered visitor. Set it to restore a previous session. */
   @property({ attribute: false }) user: ChatUser | null = null;
   @property({ attribute: false }) messages: ChatMessageData[] = [];
+
+  /** `strings` with the defaults filled in. */
+  private texts: ChatStrings = DEFAULT_STRINGS;
 
   @state() private editing = false;
   @state() private registering = false;
@@ -186,6 +202,7 @@ export class ChatWidget extends LitElement {
 
   willUpdate(changed: PropertyValues<this>) {
     syncBrandColors(this, changed);
+    if (changed.has('strings')) this.texts = resolveStrings(this.strings);
     if (this.skipRegistration && !this.user) {
       this.user = { id: uid(), name: 'You', email: '', phone: '' };
     }
@@ -197,26 +214,29 @@ export class ChatWidget extends LitElement {
 
   render() {
     const chatting = this.view === 'chat';
+    const t = this.texts;
+    const heading = this.heading ?? t.heading;
     return html`
-      <chat-panel part="panel" label=${this.heading} ?hidden=${!this.open}>
+      <chat-panel part="panel" label=${heading} ?hidden=${!this.open}>
         <chat-header
           slot="header"
-          heading=${this.heading}
-          subtitle=${this.subtitle}
+          heading=${heading}
+          subtitle=${this.subtitle ?? t.subtitle}
           status=${this.status}
           mark=${this.mark}
+          .strings=${t}
         >
           ${chatting && !this.skipRegistration
             ? html`<chat-button
                 slot="actions"
                 variant="ghost"
                 square
-                label="Change your details"
+                label=${t.editDetails}
                 @click=${this.editDetails}
                 >${userIcon}</chat-button
               >`
             : nothing}
-          <chat-button slot="actions" variant="ghost" square label="Minimize chat" @click=${this.minimize}
+          <chat-button slot="actions" variant="ghost" square label=${t.minimizeChat} @click=${this.minimize}
             >${chevronDownIcon}</chat-button
           >
         </chat-header>
@@ -226,13 +246,28 @@ export class ChatWidget extends LitElement {
                 .messages=${this.messages}
                 current-user-id=${this.user!.id}
                 notice=${this.notice}
+                label=${t.messages}
+                .locale=${this.locale}
+                .strings=${t}
               ></chat-thread>
               <div class="typing">
-                ${this.typing ? html`<chat-typing-indicator name=${this.typing}></chat-typing-indicator>` : nothing}
+                ${this.typing
+                  ? html`<chat-typing-indicator name=${this.typing} .strings=${t}></chat-typing-indicator>`
+                  : nothing}
               </div>
-              <chat-composer placeholder=${this.placeholder} @chat-send=${this.onSend}></chat-composer>
+              <chat-composer
+                placeholder=${this.placeholder ?? t.placeholder}
+                label=${t.message}
+                send-label=${t.send}
+                @chat-send=${this.onSend}
+              ></chat-composer>
             </div>`
           : html`<chat-register-form
+              heading=${t.registerHeading}
+              lede=${t.registerLede}
+              submit-label=${t.registerSubmit}
+              busy-label=${t.registerBusy}
+              .strings=${t}
               .values=${this.user ?? NO_VALUES}
               .placeholders=${this.placeholders}
               .labels=${this.labels}
@@ -241,7 +276,13 @@ export class ChatWidget extends LitElement {
               @chat-register=${this.onRegister}
             ></chat-register-form>`}
       </chat-panel>
-      <chat-launcher part="launcher" ?open=${this.open} .unread=${this.unread} @chat-toggle=${this.onToggle}></chat-launcher>
+      <chat-launcher
+        part="launcher"
+        ?open=${this.open}
+        .unread=${this.unread}
+        .strings=${t}
+        @chat-toggle=${this.onToggle}
+      ></chat-launcher>
       <span class="sr" role="status">${this.announcement}</span>
     `;
   }
@@ -262,7 +303,7 @@ export class ChatWidget extends LitElement {
     if (this.open || message.authorId === this.user?.id) return;
     this.unread++;
     // The count also makes each text different, so repeated ones are announced.
-    this.announcement = `New message from ${message.author}. ${this.unread} unread.`;
+    this.announcement = this.texts.newMessage(message.author, this.unread);
   }
 
   /** Patches a message by id, e.g. `{ status: 'sent' }`. */
@@ -314,7 +355,7 @@ export class ChatWidget extends LitElement {
       try {
         user = await this.registerHandler(e.detail);
       } catch (err) {
-        this.registerError = err instanceof Error ? err.message : 'Could not start the chat.';
+        this.registerError = err instanceof Error ? err.message : this.texts.registerFailed;
         return;
       } finally {
         this.registering = false;

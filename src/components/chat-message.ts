@@ -1,16 +1,10 @@
 import { LitElement, html, css, nothing } from 'lit';
 import { customElement, property } from 'lit/decorators.js';
 import { base } from './shared/theme.js';
+import { DEFAULT_STRINGS, type ChatStrings } from './shared/strings.js';
 import { formatTime } from './shared/utils.js';
 import type { MessageStatus } from './shared/types.js';
 import './chat-avatar.js';
-
-const STATUS_LABEL: Record<MessageStatus, string> = {
-  sending: 'sending',
-  sent: 'sent',
-  seen: 'seen',
-  failed: 'not sent',
-};
 
 /**
  * One message row: avatar, author, bubble and time. `mine` puts it on the
@@ -103,15 +97,19 @@ export class ChatMessage extends LitElement {
   @property({ type: Boolean, reflect: true }) mine = false;
   /** Plays the entrance animation; set for messages that arrive live. */
   @property({ type: Boolean, reflect: true }) entering = false;
+  /** Language for dates and times, e.g. `es-ES`. Empty follows the browser. */
+  @property() locale = '';
+  /** All texts. To change a few, spread `DEFAULT_STRINGS` first. */
+  @property({ attribute: false }) strings: ChatStrings = DEFAULT_STRINGS;
 
   render() {
-    const time = this.timestamp ? formatTime(this.timestamp) : '';
-    const status = this.mine && this.status ? STATUS_LABEL[this.status] : '';
+    const time = this.timestamp ? formatTime(this.timestamp, this.locale) : '';
+    const status = this.mine && this.status ? this.strings[this.status] : '';
     return html`
       <chat-avatar aria-hidden="true" .name=${this.author} ?accent=${this.mine}></chat-avatar>
       <div class="body">
         ${this.mine
-          ? html`<span class="sr">You:</span>`
+          ? html`<span class="sr">${this.strings.you}</span>`
           : html`<div class="author">
               ${this.author}${this.tag ? html`<span class="tag">${this.tag}</span>` : nothing}
             </div>`}
