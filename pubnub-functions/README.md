@@ -2,7 +2,7 @@
 
 Do this after [setting up PubNub](../docs/pubnub.md).
 
-`expo-push.js` is a PubNub Function that notifies the admin's phones when a visitor writes. Each PubNub account adds it once. There is nothing to set up in Firebase or Expo: the published phone app already covers that.
+`expo-push.js` is a PubNub Function that notifies the admin's phones when a visitor writes. Each PubNub account adds it once. There is nothing to set up in Firebase or Expo: the phone app, still in review by Google, already covers that.
 
 ## 1. Turn on the keyset features
 

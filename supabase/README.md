@@ -27,8 +27,8 @@ Runs the chat on your own [Supabase](https://supabase.com) project. You can do e
 <chat-widget id="chat" position="right" heading="My Shop"></chat-widget>
 
 <script type="module">
-  import 'webchat-ui';
-  import { SupabaseVisitorConnection } from 'webchat-ui/supabase';
+  import 'wireweb';
+  import { SupabaseVisitorConnection } from 'wireweb/supabase';
 
   new SupabaseVisitorConnection({
     url: 'https://YOUR-PROJECT.supabase.co',
@@ -47,8 +47,8 @@ Create a page, for example `/chat-admin`, and sign in there with the admin's ema
 <admin-app brand="My Shop"></admin-app>
 
 <script type="module">
-  import 'webchat-ui/admin';
-  import { SupabaseAdminTransport } from 'webchat-ui/supabase';
+  import 'wireweb/admin';
+  import { SupabaseAdminTransport } from 'wireweb/supabase';
 
   document.querySelector('admin-app').transport = new SupabaseAdminTransport({
     url: 'https://YOUR-PROJECT.supabase.co',
@@ -59,6 +59,8 @@ Create a page, for example `/chat-admin`, and sign in there with the admin's ema
 ```
 
 ## 4. Connect the phone app
+
+> The phone app is still in review by Google, so it isn't on Google Play yet. Until it is, use the web inbox and come back to this step later.
 
 1. In the app, open **Settings** and choose **Supabase** under **Chat Service**.
 2. Enter the project URL, the publishable key, and the admin's email and password.

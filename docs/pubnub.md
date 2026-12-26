@@ -25,7 +25,7 @@ Save all four as environment variables on your server.
 Each handler takes a standard `Request` and returns a `Response`, so it fits Astro, Next.js, Hono, and Netlify or Vercel functions.
 
 ```ts
-import { createAdminTokenHandler, createVisitorTokenHandler } from 'webchat-ui/pubnub/server';
+import { createAdminTokenHandler, createVisitorTokenHandler } from 'wireweb/pubnub/server';
 
 const keys = {
   publishKey: process.env.PUBNUB_PUBLISH_KEY!,
@@ -54,8 +54,8 @@ createAdminTokenHandler({ ...keys, adminKey, allowRequest: (request) => myLimite
 <chat-widget id="chat" position="right" heading="My Shop"></chat-widget>
 
 <script type="module">
-  import 'webchat-ui';
-  import { PubNubVisitorConnection } from 'webchat-ui/pubnub';
+  import 'wireweb';
+  import { PubNubVisitorConnection } from 'wireweb/pubnub';
 
   new PubNubVisitorConnection({ tokenEndpoint: '/api/pubnub-token' }).attach(document.getElementById('chat'));
 </script>
@@ -69,14 +69,16 @@ Create a page, for example `/chat-admin`, and sign in there with your admin key:
 <admin-app brand="My Shop"></admin-app>
 
 <script type="module">
-  import 'webchat-ui/admin';
-  import { PubNubAdminTransport } from 'webchat-ui/pubnub';
+  import 'wireweb/admin';
+  import { PubNubAdminTransport } from 'wireweb/pubnub';
 
   document.querySelector('admin-app').transport = new PubNubAdminTransport({ tokenEndpoint: '/api/admin-token' });
 </script>
 ```
 
 ## 5. Connect the phone app
+
+> The phone app is still in review by Google, so it isn't on Google Play yet. Until it is, use the web inbox and come back to this step later.
 
 1. In the app, open **Settings** and choose **PubNub** under **Chat Service**.
 2. **Token URL:** the full address of your endpoint, for example `https://example.com/api/admin-token`. It must start with `https://`.
@@ -90,8 +92,8 @@ Then [turn on push notifications](../pubnub-functions/README.md).
 It replies until you step in, then stays out of that chat for 30 minutes. Questions it can't answer are left to you. It needs a Google Gemini API key and one more endpoint, called with `POST`:
 
 ```ts
-import { createGeminiAnswerer } from 'webchat-ui/gemini';
-import { createPubNubAgentHandler } from 'webchat-ui/pubnub/server';
+import { createGeminiAnswerer } from 'wireweb/gemini';
+import { createPubNubAgentHandler } from 'wireweb/pubnub/server';
 
 // POST /api/agent-reply
 export const agentReply = createPubNubAgentHandler({

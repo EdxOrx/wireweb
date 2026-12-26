@@ -17,7 +17,7 @@ import { hasKeys, json, readBody, refuse, serverClient, type Handler, type PubNu
  */
 
 export interface AgentHandlerOptions extends PubNubServerKeys, RequestLimitOptions {
-  /** Writes the reply, e.g. createGeminiAnswerer() from webchat-ui/gemini. */
+  /** Writes the reply, e.g. createGeminiAnswerer() from wireweb/gemini. */
   answer: Answerer;
   /** Name shown on the bot's replies. */
   agentName: string;

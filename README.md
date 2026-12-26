@@ -1,4 +1,4 @@
-# webchat-ui
+# wireweb
 
 A live chat for your website, with an inbox for answering visitors from the browser or from your phone. You run it on your own accounts, so your conversations stay with you.
 
@@ -6,7 +6,7 @@ A live chat for your website, with an inbox for answering visitors from the brow
 |---|---|
 | **Chat bubble** | `<chat-widget>`, the chat your visitors see on your website |
 | **Web inbox** | `<admin-app>`, a page where you read and answer chats |
-| **Phone app** | The same inbox on your phone, with push notifications. Installed from the app store, not built from this repo |
+| **Phone app** | The same inbox on your phone, with push notifications. **Still in review by Google**, so you can't install it from Google Play yet. Not built from this repo |
 | **Chat service** | Stores and delivers the messages: your own Supabase or PubNub account |
 
 ## 1. Choose a chat service
@@ -34,7 +34,7 @@ Follow the guides in this order:
 1. [Set up PubNub](docs/pubnub.md): the keys, the server endpoints, the chat bubble and the phone app
 2. [Turn on push notifications](pubnub-functions/README.md)
 
-You don't need a Firebase or Expo account for push notifications. The published phone app already includes that part.
+You don't need a Firebase or Expo account for push notifications. The phone app already includes that part.
 
 ## Install the library
 
@@ -47,7 +47,7 @@ bun run build:lib
 bun link
 
 # In your website
-bun link webchat-ui
+bun link wireweb
 bun add @supabase/supabase-js   # for Supabase
 bun add pubnub                  # for PubNub
 ```
@@ -58,13 +58,13 @@ The link only exists on your computer. If your website is built somewhere else, 
 
 | Import | What it has |
 |---|---|
-| `webchat-ui` | The chat bubble |
-| `webchat-ui/admin` | The web inbox |
-| `webchat-ui/supabase` | Connects both to Supabase |
-| `webchat-ui/pubnub` | Connects both to PubNub |
-| `webchat-ui/pubnub/server` | The PubNub endpoints for your server |
-| `webchat-ui/captcha` | Cloudflare Turnstile, and the captcha page for the phone app |
-| `webchat-ui/gemini` | Bot answers from Google Gemini (server only) |
+| `wireweb` | The chat bubble |
+| `wireweb/admin` | The web inbox |
+| `wireweb/supabase` | Connects both to Supabase |
+| `wireweb/pubnub` | Connects both to PubNub |
+| `wireweb/pubnub/server` | The PubNub endpoints for your server |
+| `wireweb/captcha` | Cloudflare Turnstile, and the captcha page for the phone app |
+| `wireweb/gemini` | Bot answers from Google Gemini (server only) |
 
 ## Change how it looks
 

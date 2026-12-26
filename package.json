@@ -1,5 +1,5 @@
 {
-  "name": "webchat-ui",
+  "name": "wireweb",
   "version": "0.1.0",
   "type": "module",
   "description": "Lit chat widget and agent inbox. Bring your own backend.",
